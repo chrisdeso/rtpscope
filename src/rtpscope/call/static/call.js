@@ -1,6 +1,7 @@
 // call.js --> browser side of the call: media, signaling, one RTCPeerConnection per person, ui
 
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
+import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
 
 // ask for 720p30, the browser falls back to whatever the camera can do
@@ -25,24 +26,30 @@ let inbox = Promise.resolve();
 
 // ---- media
 
-// test pattern --> canvas video for machines without a camera
+// test pattern --> canvas video for measured runs and machines without a camera.
+// color bars (the PSNR reference, quality.js) + barcode and flash square (pattern.js, read by the
+// python receiver for end-to-end delay and a/v sync) + a moving block and a clock
 function startPattern(label) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
   const ctx = canvas.getContext("2d");
   const { width: w, height: h } = canvas;
   let frame = 0;
   const draw = () => {
+    const ms = Date.now();
     // same bars quality.js redraws as the PSNR reference
     drawBars(ctx, w, h);
+    drawMarkers(ctx, w, h, ms);
     ctx.fillStyle = "#111";
     ctx.fillRect(0, h * 0.75, w, h * 0.25);
     // moving block so you can tell it's live (and spot freezes)
     ctx.fillStyle = "#fff";
     ctx.fillRect((frame * 8) % w, h * 0.75, 24, h * 0.25);
-    // label bottom-right, the name chip covers bottom-left
-    ctx.font = "bold 44px monospace";
+    // clock + label bottom-right, the name chip covers bottom-left
     ctx.textAlign = "right";
-    ctx.fillText(`${label}  #${frame}`, w - 40, h * 0.9);
+    ctx.font = "bold 44px monospace";
+    ctx.fillText(`${label}  #${frame}`, w - 40, h * 0.86);
+    ctx.font = "32px monospace";
+    ctx.fillText(new Date(ms).toISOString().slice(11, 23), w - 40, h * 0.95);
     frame++;
   };
   draw();
@@ -64,11 +71,13 @@ async function getMedia(usePattern, name) {
     }
   }
   const stream = startPattern(name);
-  // mic is optional with the pattern
-  try {
-    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
-    stream.addTrack(mic.getAudioTracks()[0]);
-  } catch {}
+  const stopVideo = stopPattern;
+  // beeps always (a/v sync reference), the mic mixed in if there is one
+  const stopAudio = await patternAudio(stream);
+  stopPattern = () => {
+    stopVideo();
+    stopAudio();
+  };
   return { stream, pattern: true };
 }
 
