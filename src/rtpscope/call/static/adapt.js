@@ -49,6 +49,7 @@ export function readStats(report, prev = null) {
   const byId = new Map(all.map((s) => [s.id, s]));
   const out = all.find((s) => s.type === "outbound-rtp" && s.kind === "video");
   const inb = all.find((s) => s.type === "inbound-rtp" && s.kind === "video");
+  const audioIn = all.find((s) => s.type === "inbound-rtp" && s.kind === "audio");
   const remoteIn = all.find((s) => s.type === "remote-inbound-rtp" && s.kind === "video");
   // the candidate pair actually in use: via the transport, else the nominated succeeded one
   const transport = all.find((s) => s.type === "transport");
@@ -83,7 +84,28 @@ export function readStats(report, prev = null) {
     jitterMs: inb?.jitter != null ? inb.jitter * 1000 : null,
     jbDelay: inb?.jitterBufferDelay ?? null,
     jbCount: inb?.jitterBufferEmittedCount ?? null,
+    // --- received audio (counters, turned into per-tick numbers below)
+    audioJitterMs: audioIn?.jitter != null ? audioIn.jitter * 1000 : null,
+    audioLost: audioIn?.packetsLost ?? null,
+    audioPackets: audioIn?.packetsReceived ?? null,
+    audioConcealed: audioIn?.concealedSamples ?? null,
+    audioSamples: audioIn?.totalSamplesReceived ?? null,
+    // a/v sync from the receiver's own estimate: estimatedPlayoutTimestamp = the sender's capture
+    // time (NTP, from the RTCP sender reports) of what is playing out right now, per track.
+    // audio minus video, + = the picture shows an older instant than you hear = video behind
+    avSyncMs:
+      inb?.estimatedPlayoutTimestamp != null && audioIn?.estimatedPlayoutTimestamp != null
+        ? audioIn.estimatedPlayoutTimestamp - inb.estimatedPlayoutTimestamp
+        : null,
   };
+  const delta = (k) => (s[k] != null && prev?.[k] != null ? s[k] - prev[k] : null);
+  const lost = delta("audioLost");
+  const got = delta("audioPackets");
+  // share of audio packets lost / samples concealed (played as filler) during the last tick, %
+  s.audioLossPct = lost != null && got != null && lost + got > 0 ? (100 * lost) / (lost + got) : null;
+  const concealed = delta("audioConcealed");
+  const samples = delta("audioSamples");
+  s.audioConcealedPct = concealed != null && samples > 0 ? (100 * concealed) / samples : null;
   // average time a frame sat in the jitter buffer over the last tick
   const dDelay = s.jbDelay != null && prev?.jbDelay != null ? s.jbDelay - prev.jbDelay : null;
   const dCount = s.jbCount != null && prev?.jbCount != null ? s.jbCount - prev.jbCount : null;

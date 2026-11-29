@@ -94,6 +94,13 @@ def summarize(name, rows, start, end):
             # measured network side: receiver jitter (RFC 3550) and loss from the RTCP reports
             "jitter_p50": pct([r["jitterMs"] for r in sel], 0.5),
             "loss_pct": mean([r["loss"] * 100 for r in sel if isinstance(r["loss"], float)]),
+            # received audio + a/v offset from the browsers' own stats (estimatedPlayoutTimestamp)
+            "a_jitter_p50": pct([r.get("audioJitterMs") for r in sel], 0.5),
+            "a_loss_pct": mean([r.get("audioLossPct") for r in sel]),
+            "a_concealed_pct": mean([r.get("audioConcealedPct") for r in sel]),
+            "av_p50": pct([r.get("avSyncMs") for r in sel], 0.5),
+            "av_abs_p95": pct([abs(r["avSyncMs"]) for r in sel
+                               if isinstance(r.get("avSyncMs"), float)], 0.95),
             "freezes": freezes,
         })  # fmt: skip
     return out
@@ -231,6 +238,15 @@ def main():
         "| RTT p95 ms | jitter p50 ms | loss % | PSNR-lite dB | freezes |",
         "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    audio = [
+        "",
+        "Audio and A/V sync from the browsers' stats (A/V = audio minus video playout timestamp, "
+        "+ = video late)",
+        "",
+        "| strategy | phase | audio jitter p50 ms | audio loss % | audio concealed % "
+        "| A/V offset p50 ms | abs A/V p95 ms |",
+        "|---|---|---|---|---|---|---|",
+    ]
     reactions = [
         "",
         "| strategy | first step-down after fault (s) | back to 720p after fault (s) |",
@@ -243,6 +259,11 @@ def main():
                 f"| {f(s['recv_fps'], 1)} | {f(s['latency_p50'])} / {f(s['latency_p95'])} "
                 f"| {f(s['rtt_p95'])} | {f(s['jitter_p50'], 1)} | {f(s['loss_pct'], 1)} "
                 f"| {f(s['psnr'], 1)} | {f(s['freezes'])} |"
+            )
+            audio.append(
+                f"| {s['strategy']} | {s['phase']} | {f(s['a_jitter_p50'], 1)} "
+                f"| {f(s['a_loss_pct'], 1)} | {f(s['a_concealed_pct'], 1)} | {f(s['av_p50'])} "
+                f"| {f(s['av_abs_p95'])} |"
             )
         down, back = reaction_times(rows, start, end, name)
         reactions.append(f"| {name} | {f(down, 1)} | {f(back, 1)} |")
@@ -265,7 +286,7 @@ def main():
                 f"| {f(s['av_p50'])} | {f(s['av_abs_p95'])} | {f(s['target_p50'])} "
                 f"| {f(s['rx_jitter_p50'], 1)} | {f(s['late'])} | {f(s['concealed_ms'])} |"
             )
-    text = "\n".join([*lines, *reactions, *rx_lines]) + "\n"
+    text = "\n".join([*lines, *reactions, *audio, *rx_lines]) + "\n"
     (args.run_dir / "summary.md").write_text(text)
     print(text)
     if not args.no_plots:

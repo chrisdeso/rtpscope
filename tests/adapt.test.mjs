@@ -99,3 +99,22 @@ test("psnr: identical = Infinity, known error = known dB", () => {
 test("ladder is ordered best to worst", () => {
   for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].maxBitrate < LADDER[i - 1].maxBitrate);
 });
+
+test("readStats: received audio loss / concealment per tick, a/v offset from playout timestamps", () => {
+  const report = (t, lost, got, concealed, samples, videoPlayout, audioPlayout) => [
+    { id: "iv", type: "inbound-rtp", kind: "video", timestamp: t, estimatedPlayoutTimestamp: videoPlayout },
+    {
+      id: "ia", type: "inbound-rtp", kind: "audio", timestamp: t, jitter: 0.004, packetsLost: lost,
+      packetsReceived: got, concealedSamples: concealed, totalSamplesReceived: samples,
+      estimatedPlayoutTimestamp: audioPlayout,
+    },
+  ];
+  const first = readStats(report(1000, 0, 0, 0, 0, 5000, 5000));
+  assert.equal(first.audioLossPct, null);
+  // 5 of 50 packets lost, 4800 of 48000 samples concealed, video shows a capture 40 ms older
+  const second = readStats(report(2000, 5, 45, 4800, 48000, 5960, 6000), first);
+  assert.equal(second.audioLossPct, 10);
+  assert.equal(second.audioConcealedPct, 10);
+  assert.equal(second.audioJitterMs, 4);
+  assert.equal(second.avSyncMs, 40); // + = video behind audio
+});
