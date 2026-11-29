@@ -1,6 +1,7 @@
 // call.js --> browser side of the call: media, signaling, one RTCPeerConnection per person, ui
 
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
+import { hudText } from "./hud.js";
 import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
 
@@ -217,15 +218,13 @@ function leave() {
 
 // ---- H1: one stats row per peer per second --> HUD on their tile + server CSV (if logging is on)
 
-const fmt = (v, digits = 0) => (v == null ? "-" : Number(v).toFixed(digits));
+// "Stats" button shows / hides the numbers on every tile
+let showStats = true;
 
 function onStats(id, tile, row) {
   const hud = tile.querySelector(".hud");
-  hud.hidden = false;
-  hud.textContent =
-    `${row.strategy} send ${row.rungName} ${fmt(row.sendBitrate / 1000)} kb/s ${fmt(row.sendFps)} fps\n` +
-    `  ${row.reason}\n` +
-    `recv ${fmt(row.recvHeight)}p ${fmt(row.recvFps)} fps  ~${fmt(row.latencyMs)} ms  ${fmt(row.psnr, 1)} dB`;
+  hud.hidden = !showStats;
+  hud.textContent = hudText(row);
   send({ type: "stats", peer: id, row });
 }
 
@@ -377,6 +376,11 @@ $("join-form").addEventListener("submit", async (event) => {
   }
 });
 
+$("stats").onclick = (e) => {
+  showStats = !showStats;
+  e.currentTarget.classList.toggle("off", !showStats);
+  for (const hud of document.querySelectorAll(".tile .hud")) hud.hidden = !showStats || !hud.textContent;
+};
 $("mic").onclick = (e) => toggle("audio", e.currentTarget);
 $("cam").onclick = (e) => toggle("video", e.currentTarget);
 $("copy").onclick = async () => {
