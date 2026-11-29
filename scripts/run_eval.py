@@ -1,6 +1,6 @@
 """run_eval.py --> one H1 experiment, start to finish, no sudo.
 
-    python scripts/run_eval.py S2 --profile bw          # 110 s, two headless browsers, one fault
+    python scripts/run_eval.py S2 --profile bw          # 125 s, two headless browsers, one fault
     python scripts/run_eval.py all --profile bw         # S0, S1, S2, S3 back to back
 
 What it does, in order:
@@ -29,20 +29,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8099
 
-# (start second, tc arguments or None for a clean network, label)
+# (start second, tc arguments or None for a clean network, label).
+# faults start at 45 s: chrome ramps its sent height 180 -> 720 over the first ~27 s, so a 30 s
+# start caught the tail of that ramp and mixed it up with the reaction to the fault
 PROFILES = {
     # bandwidth collapse then recovery --> the main S0/S1/S2 comparison
     "bw": [
         (0, None, "clean"),
-        (30, "tbf rate 500kbit burst 32kbit latency 400ms", "500kbit"),
-        (60, None, "clean"),
+        (45, "tbf rate 500kbit burst 32kbit latency 400ms", "500kbit"),
+        (75, None, "clean"),
     ],
     # delay ramps up with plenty of bandwidth --> where S3 should differ from S2
     "delay": [(0, None, "clean")]
-    + [(30 + 5 * i, f"netem delay {40 * (i + 1)}ms", f"delay{40 * (i + 1)}") for i in range(6)]
-    + [(60, None, "clean")],
+    + [(45 + 5 * i, f"netem delay {40 * (i + 1)}ms", f"delay{40 * (i + 1)}") for i in range(6)]
+    + [(75, None, "clean")],
     # random packet loss
-    "loss": [(0, None, "clean"), (30, "netem loss 8%", "loss8"), (60, None, "clean")],
+    "loss": [(0, None, "clean"), (45, "netem loss 8%", "loss8"), (75, None, "clean")],
 }
 
 
@@ -138,8 +140,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=fmt)
     parser.add_argument("strategy", choices=["S0", "S1", "S2", "S3", "all"])
     parser.add_argument("--profile", choices=sorted(PROFILES), default="bw")
-    # 30 s warm-up (chrome ramps up from a low start bitrate), 30 s fault, 50 s to recover
-    parser.add_argument("--seconds", type=int, default=110)
+    # 45 s warm-up (chrome ramps up from a low start bitrate), 30 s fault, 50 s to recover
+    parser.add_argument("--seconds", type=int, default=125)
     parser.add_argument("--out", default=None, help="default runs/<profile>-<time>")
     args = parser.parse_args()
 
