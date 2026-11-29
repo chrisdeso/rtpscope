@@ -112,3 +112,10 @@ def test_aggregate_reports_median_and_range(tmp_path):
     assert "| S2 | fault | 27.0 [24.0-29.0] |" in text
     # every run steps down at the first fault tick and is back at 720p right after
     assert "| S2 | 0.0 [0.0-0.0] | 0.0 [0.0-0.0] | 3 |" in text
+
+
+def test_timeline_plot_has_rung_and_av_panels(tmp_path):
+    fake_run(tmp_path, 25)
+    data = {"S2": analyze.load(tmp_path / "S2")}
+    analyze.plot(tmp_path, data)
+    assert (tmp_path / "timeline.png").stat().st_size > 10_000

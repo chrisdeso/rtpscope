@@ -190,10 +190,12 @@ def plot(run_dir, data):
         return
     panels = [
         ("sendBitrate", "send kb/s", 1 / 1000),
+        ("sendRung", "rung (0 = 720p)", 1),
         ("recvHeight", "received height (px)", 1),
         ("recvFps", "received fps", 1),
         ("latencyMs", "est. latency (ms)", 1),
         ("psnr", "PSNR-lite (dB)", 1),
+        ("avSyncMs", "A/V offset (ms)", 1),
     ]
     # one figure: a column per strategy, a row per metric; a->b only (send = a, receive = b)
     fig, axes = plt.subplots(len(panels), len(data), figsize=(4 * len(data), 2.2 * len(panels)),
@@ -204,10 +206,14 @@ def plot(run_dir, data):
         for row, (key, label, scale) in enumerate(panels):
             ax = axes[row][col]
             src = send if key.startswith("send") else recv
-            xs = [r["sec"] for r in src if isinstance(r[key], float)]
-            ys = [r[key] * scale for r in src if isinstance(r[key], float)]
+            # the rung lives in the "rung" column (empty for S1, which has no rung of ours)
+            field = "rung" if key == "sendRung" else key
+            xs = [r["sec"] for r in src if isinstance(r.get(field), float)]
+            ys = [r[field] * scale for r in src if isinstance(r.get(field), float)]
+            if not xs:
+                ax.text(0.5, 0.5, "n/a", transform=ax.transAxes, ha="center", color="#888")
             ax.plot(xs, ys, lw=1.4, color="#2a6fdb")
-            if start is not None:
+            if start is not None and (end or xs):
                 ax.axvspan(start, end or xs[-1], color="#d9534f", alpha=0.12, lw=0)
             if row == 0:
                 ax.set_title(name)
