@@ -182,7 +182,7 @@ The call app has no testbed code in it. The runner injects a small script before
 
 ## Workflow and rules
 - `main` is always demoable and protected. Branch as `<area>/<short-desc>`, open draft PRs early, `Closes #N`.
-- Conventional Commits for PR titles (`feat(call): …`). PRs are squash merged, need 1 approving review, and CI (ruff + pytest) must pass.
+- Conventional Commits for PR titles (`feat(call): …`). PRs are squash merged, need 1 approving review, and CI (ruff, pytest and the node tests) must pass. Exception: merge PRs that bring in a teammate's commits with a merge commit, so their authorship survives.
 - Log your work in `CONTRIBUTIONS.md`.
 - **Never commit** pcaps, recordings, `runs/`, `.env` or `*.env`, keys or certs, or real IPs (use 192.0.2.x / 198.51.100.x / 203.0.113.x). `.gitignore` covers most of these.
 - AI assistants: read this file, `CONTRIBUTING.md` and the module you're touching. Run the "everything CI runs" command before you call something done.
