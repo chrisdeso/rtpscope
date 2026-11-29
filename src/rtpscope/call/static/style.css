@@ -104,7 +104,8 @@ main { flex: 1; min-height: 0; }
 .card p { margin: 0; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; }
-input:not([type="checkbox"]) {
+input:not([type="checkbox"]),
+select {
   padding: 10px 12px;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -112,7 +113,8 @@ input:not([type="checkbox"]) {
   color: var(--text);
   font: inherit;
 }
-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input:focus,
+select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .error { color: var(--bad); font-size: 13px; }
 
 button {
@@ -164,6 +166,14 @@ button.off { background: transparent; color: var(--muted); text-decoration: line
   border-radius: 999px;
   font-size: 13px;
   backdrop-filter: blur(6px);
+}
+.tile .hud {
+  position: absolute; right: 10px; top: 10px;
+  padding: 4px 10px;
+  background: rgb(14 17 22 / 70%);
+  border-radius: 8px;
+  font: 12px var(--mono);
+  white-space: pre;
 }
 
 .controls {

@@ -24,6 +24,15 @@
       <label>Room <input id="room" required maxlength="64" autocomplete="off" placeholder="lab"></label>
       <label>Name <input id="name" required maxlength="32" autocomplete="off" placeholder="your name"></label>
       <label class="check"><input id="pattern" type="checkbox"> Use a test pattern instead of the camera</label>
+      <!-- H1: how this browser adapts its outgoing video. also settable with ?strategy=S0..S3 -->
+      <label>Adaptation strategy
+        <select id="strategy">
+          <option value="S0">S0 · fixed 720p (no adaptation)</option>
+          <option value="S1">S1 · browser built-in</option>
+          <option value="S2" selected>S2 · our ladder, bandwidth only</option>
+          <option value="S3">S3 · our ladder, bandwidth + delay</option>
+        </select>
+      </label>
       <button type="submit" class="primary">Join</button>
       <p id="join-error" class="error" hidden></p>
     </form>
@@ -51,6 +60,8 @@
     <figure class="tile">
       <video autoplay playsinline></video>
       <figcaption><span class="dot"></span><span class="name"></span></figcaption>
+      <!-- H1: live rung + numbers for this connection, filled once a second -->
+      <div class="hud" hidden></div>
     </figure>
   </template>
 

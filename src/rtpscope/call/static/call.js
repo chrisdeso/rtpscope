@@ -1,5 +1,8 @@
 // call.js --> browser side of the call: media, signaling, one RTCPeerConnection per person, ui
 
+import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
+import { drawBars, makeProbe } from "./quality.js";
+
 // ask for 720p30, the browser falls back to whatever the camera can do
 const VIDEO = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 
@@ -7,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 // ?relay=1 --> force everything through turn, for checking the vps relay actually works
 const RELAY_ONLY = params.has("relay");
+// H1: ?strategy=S0..S3 picks the adaptation strategy (the dropdown shows it too)
+let strategy = STRATEGIES[params.get("strategy")] ? params.get("strategy") : DEFAULT_STRATEGY;
 
 // peer id --> { name, pc, tile }
 const peers = new Map();
@@ -25,13 +30,10 @@ function startPattern(label) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
   const ctx = canvas.getContext("2d");
   const { width: w, height: h } = canvas;
-  const bars = ["#c0c0c0", "#c0c000", "#00c0c0", "#00c000", "#c000c0", "#c00000", "#0000c0"];
   let frame = 0;
   const draw = () => {
-    bars.forEach((color, i) => {
-      ctx.fillStyle = color;
-      ctx.fillRect((i * w) / 7, 0, w / 7 + 1, h * 0.75);
-    });
+    // same bars quality.js redraws as the PSNR reference
+    drawBars(ctx, w, h);
     ctx.fillStyle = "#111";
     ctx.fillRect(0, h * 0.75, w, h * 0.25);
     // moving block so you can tell it's live (and spot freezes)
@@ -150,7 +152,7 @@ function connect(id, name) {
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
 
   const tile = addTile(name, null);
-  const peer = { name, pc, tile };
+  const peer = { name, pc, tile, stopAdapter: null };
   peers.set(id, peer);
 
   pc.onicecandidate = ({ candidate }) => {
@@ -161,6 +163,11 @@ function connect(id, name) {
   };
   pc.onconnectionstatechange = () => {
     tile.querySelector(".dot").className = `dot ${pc.connectionState}`;
+    // H1: once media flows, start the 1-s stats --> decide --> setParameters loop for this peer
+    if (pc.connectionState === "connected" && !peer.stopAdapter) {
+      const probe = makeProbe(tile.querySelector("video"));
+      peer.stopAdapter = startAdapter(pc, { strategy, probe, onTick: (row) => onStats(id, tile, row) });
+    }
     if (pc.connectionState === "failed") toast(`couldn't reach ${name} (might need TURN)`);
   };
   return peer;
@@ -169,6 +176,7 @@ function connect(id, name) {
 function hangup(id) {
   const peer = peers.get(id);
   if (!peer) return;
+  peer.stopAdapter?.();
   peer.pc.close();
   peer.tile.remove();
   peers.delete(id);
@@ -198,6 +206,20 @@ function leave() {
   refreshMeetings();
 }
 
+// ---- H1: one stats row per peer per second --> HUD on their tile + server CSV (if logging is on)
+
+const fmt = (v, digits = 0) => (v == null ? "-" : Number(v).toFixed(digits));
+
+function onStats(id, tile, row) {
+  const hud = tile.querySelector(".hud");
+  hud.hidden = false;
+  hud.textContent =
+    `${row.strategy} send ${row.rungName} ${fmt(row.sendBitrate / 1000)} kb/s ${fmt(row.sendFps)} fps\n` +
+    `  ${row.reason}\n` +
+    `recv ${fmt(row.recvHeight)}p ${fmt(row.recvFps)} fps  ~${fmt(row.latencyMs)} ms  ${fmt(row.psnr, 1)} dB`;
+  send({ type: "stats", peer: id, row });
+}
+
 // ---- ui
 
 function addTile(name, stream, { local = false, pattern = false } = {}) {
@@ -217,7 +239,8 @@ function addTile(name, stream, { local = false, pattern = false } = {}) {
 }
 
 function showCall(room) {
-  history.replaceState(null, "", `?room=${encodeURIComponent(room)}${RELAY_ONLY ? "&relay=1" : ""}`);
+  const query = `?room=${encodeURIComponent(room)}&strategy=${strategy}${RELAY_ONLY ? "&relay=1" : ""}`;
+  history.replaceState(null, "", query);
   $("lobby").hidden = true;
   $("call").hidden = false;
   $("room-pill").textContent = `room ${room}${RELAY_ONLY ? " · relay only" : ""}`;
@@ -318,6 +341,11 @@ $("room").value = params.get("room") ?? "";
 try {
   $("name").value = localStorage.getItem("rtpscope.name") ?? "";
 } catch {}
+$("strategy").value = strategy;
+$("strategy").onchange = () => (strategy = $("strategy").value);
+// experiment runs (scripts/run_eval.py): ?name=a&pattern=1&autojoin=1 joins without clicking
+if (params.has("name")) $("name").value = params.get("name");
+if (params.has("pattern")) $("pattern").checked = true;
 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -355,3 +383,4 @@ window.addEventListener("beforeunload", () => leave());
 
 refreshMeetings();
 setInterval(refreshMeetings, MEETINGS_INTERVAL_MS);
+if (params.has("autojoin")) $("join-form").requestSubmit();
