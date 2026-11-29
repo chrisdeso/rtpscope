@@ -34,7 +34,7 @@ def load(strategy_dir):
     fault_end = next((c for c in clean if c > (fault_start or 0)), None)
     rows = []
     for path in strategy_dir.glob("*.csv"):
-        if path.name == "faults.csv":
+        if path.name in ("faults.csv", "rx.csv"):
             continue
         for r in csv.DictReader(path.open()):
             r = {k: (num(v) if num(v) is not None else v) for k, v in r.items()}
@@ -91,6 +91,9 @@ def summarize(name, rows, start, end):
             "latency_p95": pct([r["latencyMs"] for r in sel], 0.95),
             "rtt_p95": pct([r["rttMs"] for r in sel], 0.95),
             "psnr": mean([r["psnr"] for r in sel]),
+            # measured network side: receiver jitter (RFC 3550) and loss from the RTCP reports
+            "jitter_p50": pct([r["jitterMs"] for r in sel], 0.5),
+            "loss_pct": mean([r["loss"] * 100 for r in sel if isinstance(r["loss"], float)]),
             "freezes": freezes,
         })  # fmt: skip
     return out
@@ -125,6 +128,48 @@ def reaction_times(rows, start, end, strategy=None):
         back.append(ok)
     worst = lambda xs: None if None in xs or not xs else max(xs)  # noqa: E731
     return ("n/a" if strategy == "S0" else worst(down)), worst(back)
+
+
+def load_rx(strategy_dir, t0):
+    """rx.csv from the python receiver (run_eval.py --rx), or [] if there is none"""
+    path = strategy_dir / "rx.csv"
+    if not path.exists():
+        return []
+    rows = []
+    for r in csv.DictReader(path.open()):
+        r = {k: (num(v) if num(v) is not None else v) for k, v in r.items()}
+        r["sec"] = r["time"] - t0
+        if r["sec"] >= 0:
+            rows.append(r)
+    return rows
+
+
+def summarize_rx(name, rx, start, end):
+    """per phase: measured end-to-end delay (barcode), measured a/v offset (flash vs beep, + =
+    video behind audio), and what the receiver's own jitter buffer did"""
+    out = []
+    for ph in ("before", "fault", "after"):
+        sel = [r for r in rx if phase(r["sec"], start, end) == ph and r["synced"] == 1.0]
+        video = [r for r in sel if r["kind"] == "video"]
+        audio = [r for r in sel if r["kind"] == "audio"]
+        if not video:
+            continue
+        grew = lambda rows, k: sum(  # noqa: E731
+            max(0.0, y - x) for x, y in pairwise([r[k] for r in rows if isinstance(r[k], float)])
+        )
+        av = [r["av_sync_ms"] for r in video]
+        out.append({
+            "strategy": name, "phase": ph,
+            "e2e_p50": pct([r["e2e_ms"] for r in video], 0.5),
+            "e2e_p95": pct([r["e2e_ms"] for r in video], 0.95),
+            "av_p50": pct(av, 0.5),
+            "av_abs_p95": pct([abs(x) for x in av if isinstance(x, float)], 0.95),
+            "target_p50": pct([r["target_ms"] for r in video], 0.5),
+            "rx_jitter_p50": pct([r["jitter_ms"] for r in video], 0.5),
+            "late": grew(video, "late"),
+            "concealed_ms": grew(audio, "concealed_ms"),
+        })  # fmt: skip
+    return out
 
 
 def plot(run_dir, data):
@@ -183,8 +228,8 @@ def main():
         f"# {args.run_dir.name}",
         "",
         "| strategy | phase | send kb/s | recv height | recv fps | latency p50 / p95 ms "
-        "| RTT p95 ms | PSNR-lite dB | freezes |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| RTT p95 ms | jitter p50 ms | loss % | PSNR-lite dB | freezes |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     reactions = [
         "",
@@ -196,11 +241,31 @@ def main():
             lines.append(
                 f"| {s['strategy']} | {s['phase']} | {f(s['send_kbps'])} | {f(s['recv_height'])} "
                 f"| {f(s['recv_fps'], 1)} | {f(s['latency_p50'])} / {f(s['latency_p95'])} "
-                f"| {f(s['rtt_p95'])} | {f(s['psnr'], 1)} | {f(s['freezes'])} |"
+                f"| {f(s['rtt_p95'])} | {f(s['jitter_p50'], 1)} | {f(s['loss_pct'], 1)} "
+                f"| {f(s['psnr'], 1)} | {f(s['freezes'])} |"
             )
         down, back = reaction_times(rows, start, end, name)
         reactions.append(f"| {name} | {f(down, 1)} | {f(back, 1)} |")
-    text = "\n".join([*lines, *reactions]) + "\n"
+    rx_lines = []
+    for name, (_rows, start, end, faults) in data.items():
+        rx = load_rx(args.run_dir / name, float(faults[0]["wall"]))
+        for s in summarize_rx(name, rx, start, end):
+            if not rx_lines:
+                rx_lines = [
+                    "",
+                    "Python receiver (rx.csv): measured end-to-end delay (barcode) and A/V offset "
+                    "(flash vs beep, + = video late)",
+                    "",
+                    "| strategy | phase | e2e p50 / p95 ms | A/V offset p50 ms | abs A/V p95 ms "
+                    "| buffer target p50 ms | jitter p50 ms | late frames | audio concealed ms |",
+                    "|---|---|---|---|---|---|---|---|---|",
+                ]
+            rx_lines.append(
+                f"| {s['strategy']} | {s['phase']} | {f(s['e2e_p50'])} / {f(s['e2e_p95'])} "
+                f"| {f(s['av_p50'])} | {f(s['av_abs_p95'])} | {f(s['target_p50'])} "
+                f"| {f(s['rx_jitter_p50'], 1)} | {f(s['late'])} | {f(s['concealed_ms'])} |"
+            )
+    text = "\n".join([*lines, *reactions, *rx_lines]) + "\n"
     (args.run_dir / "summary.md").write_text(text)
     print(text)
     if not args.no_plots:

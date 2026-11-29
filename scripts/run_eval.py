@@ -2,6 +2,7 @@
 
     python scripts/run_eval.py S2 --profile bw          # 125 s, two headless browsers, one fault
     python scripts/run_eval.py all --profile bw         # S0, S1, S2, S3 back to back
+    python scripts/run_eval.py S2 --profile jitter --rx # browser --> python receiver (a/v sync)
 
 What it does, in order:
   1. re-runs itself inside a private network namespace (`unshare -rn`): we are "root" in there,
@@ -10,6 +11,7 @@ What it does, in order:
   3. opens two headless Chromium tabs that auto-join one room with the test pattern + strategy
   4. breaks the network on a timer with tc (profile below), writing each phase to faults.csv
   5. stops everything; the browsers' 1-s stats rows are in runs/<tag>/<room>.csv
+     (with --rx the second peer is the python receiver, which also writes rx.csv)
 
 Then: python scripts/analyze.py runs/<tag>
 Note: loopback carries both directions, so a 500 kbit limit is shared by a->b and b->a.
@@ -45,6 +47,8 @@ PROFILES = {
     + [(75, None, "clean")],
     # random packet loss
     "loss": [(0, None, "clean"), (45, "netem loss 8%", "loss8"), (75, None, "clean")],
+    # jitter: 40 ms +- 30 ms per packet (so packets also arrive out of order), plenty of bandwidth
+    "jitter": [(0, None, "clean"), (45, "netem delay 40ms 30ms", "jitter30"), (75, None, "clean")],
 }
 
 
@@ -80,7 +84,16 @@ def wait_for_server(proc):
     sys.exit("call server did not come up")
 
 
-def run_one(strategy, profile, seconds, out):
+def start_receiver(out, room, seconds):
+    """caleb's python receiver as the second peer: own jitter buffer + a/v sync, and it reads the
+    pattern's barcode (end-to-end delay) and flash vs beep (measured a/v offset) into rx.csv"""
+    cmd = [sys.executable, "-m", "rtpscope.receiver", "--server", f"http://127.0.0.1:{PORT}",
+           "--room", room, "--name", "rx", "--no-video", "--no-audio",
+           "--csv", str(out / "rx.csv"), "--duration", str(seconds + 10)]  # fmt: skip
+    return subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def run_one(strategy, profile, seconds, out, rx=False):
     out.mkdir(parents=True, exist_ok=True)
     chrome = find_chrome()
     server = subprocess.Popen(
@@ -91,7 +104,8 @@ def run_one(strategy, profile, seconds, out):
     browsers, profiles = [], []
     try:
         wait_for_server(server)
-        for name in ("a", "b"):
+        # --rx: browser "a" sends to the python receiver instead of to a second browser
+        for name in ("a",) if rx else ("a", "b"):
             profile_dir = tempfile.mkdtemp(prefix="rtpscope-chrome-")
             profiles.append(profile_dir)
             url = (f"http://127.0.0.1:{PORT}/?room={strategy}&name={name}"
@@ -105,6 +119,9 @@ def run_one(strategy, profile, seconds, out):
                  f"--user-data-dir={profile_dir}", "--window-size=1280,800", url],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             ))  # fmt: skip
+            time.sleep(2)
+        if rx:
+            browsers.append(start_receiver(out, strategy, seconds))
             time.sleep(2)
 
         # fault schedule, clock starts once both browsers are in
@@ -131,7 +148,8 @@ def run_one(strategy, profile, seconds, out):
                 p.kill()
         for d in profiles:
             shutil.rmtree(d, ignore_errors=True)
-    rows = sum(1 for f in out.glob("*.csv") if f.name != "faults.csv" for _ in f.open()) - 1
+    stats = [f for f in out.glob("*.csv") if f.name not in ("faults.csv", "rx.csv")]
+    rows = sum(1 for f in stats for _ in f.open()) - 1
     print(f"  {strategy}: {max(rows, 0)} stats rows --> {out}")
 
 
@@ -143,6 +161,8 @@ def main():
     # 45 s warm-up (chrome ramps up from a low start bitrate), 30 s fault, 50 s to recover
     parser.add_argument("--seconds", type=int, default=125)
     parser.add_argument("--out", default=None, help="default runs/<profile>-<time>")
+    # second peer = the python receiver, which measures e2e delay + a/v sync into rx.csv
+    parser.add_argument("--rx", action="store_true", help="browser a --> python receiver")
     args = parser.parse_args()
 
     # step 1: get into our own network namespace so tc needs no sudo
@@ -151,6 +171,10 @@ def main():
         cmd = ["unshare", "-rn", sys.executable, *sys.argv]
         sys.exit(subprocess.call(cmd, env=env))
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
+    # aiortc (the python receiver) ignores loopback addresses, so give it one more local address.
+    # traffic to it still goes over lo, so the tc rules apply
+    dummy = "ip link add rx0 type dummy && ip addr add 10.99.0.1/24 dev rx0 && ip link set rx0 up"
+    subprocess.run(dummy, shell=True, check=False, stderr=subprocess.DEVNULL)
     # kill / ctrl-c --> still run the cleanup (close browsers, server)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 
@@ -158,7 +182,7 @@ def main():
     strategies = ["S0", "S1", "S2", "S3"] if args.strategy == "all" else [args.strategy]
     for s in strategies:
         print(f"{s} on profile '{args.profile}' for {args.seconds}s", flush=True)
-        run_one(s, args.profile, args.seconds, base / s)
+        run_one(s, args.profile, args.seconds, base / s, rx=args.rx)
     print(f"done. next: python scripts/analyze.py {base}")
 
 
