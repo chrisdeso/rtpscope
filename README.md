@@ -49,6 +49,7 @@ docs/meetings/                  meeting notes and decisions (ADRs)
 Media goes browser to browser (mesh). The server only relays SDP and ICE candidates and hands out STUN/TURN settings.
 
 - **No camera?** Tick "Use a test pattern". It's also used automatically when the camera fails.
+- **Class demo / hotspot, one command:** `deploy/demo.sh` sets up the venv, a cert for this machine's LAN IP, local TURN (docker) and the server, then prints the URL. Re-run it after you switch networks. The manual steps are below.
 - **Another machine on the LAN:** the camera needs HTTPS (or localhost). Make a throwaway cert (replace `<lan-ip>`), then open `https://<lan-ip>:8087` and click through the warning once per device:
   ```sh
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=rtpscope \
@@ -79,6 +80,24 @@ Shape of the file: `deploy/call.env.example`. With no STUN/TURN set, only same-n
 Client to server: `join{room, name}` (must be first), then `signal{to, data}`.
 Server to client: `welcome{id, peers, iceServers}`, `peer-joined{id, name}`, `signal{from, data}`, `peer-left{id}`, `error{reason}`.
 The newcomer sends the offers and everyone else only answers, so there's no glare. Mute and camera-off use `track.enabled`, so nothing renegotiates.
+
+## Adaptation (H1) and experiments
+
+Each browser picks how it adapts its outgoing video on the join form (or `?strategy=S0..S3`):
+S0 fixed 720p, S1 Chrome's own adaptation, S2 our 3-rung ladder driven by the bandwidth estimate,
+S3 the ladder plus a rising-delay rule. Code: `src/rtpscope/call/static/adapt.js` (pure
+`decide(state, stats, strategy)` + the 1-s `getStats` → `setParameters` loop) and `quality.js`
+(PSNR-lite on the test pattern's color bars). Every tile shows the live rung and numbers.
+
+Reproduce the results (Linux, no sudo: runs in a private network namespace with `tc`):
+
+```sh
+node --test tests/                                   # decide() on made-up traces
+.venv/bin/python scripts/run_eval.py all --profile bw --out runs/bw     # ~8 min, S0..S3
+.venv/bin/python scripts/run_eval.py S2 --profile delay --out runs/delay
+.venv/bin/python scripts/run_eval.py S3 --profile delay --out runs/delay
+.venv/bin/python scripts/analyze.py runs/bw          # summary.md + timeline.png (needs matplotlib)
+```
 
 ## Workflow and rules
 - `main` is always demoable and protected. Branch as `<area>/<short-desc>`, open draft PRs early, `Closes #N`.
