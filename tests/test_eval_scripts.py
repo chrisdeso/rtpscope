@@ -119,3 +119,8 @@ def test_timeline_plot_has_rung_and_av_panels(tmp_path):
     data = {"S2": analyze.load(tmp_path / "S2")}
     analyze.plot(tmp_path, data)
     assert (tmp_path / "timeline.png").stat().st_size > 10_000
+
+
+def test_architecture_figure_renders(tmp_path):
+    out = load("architecture").draw(tmp_path / "architecture.png")
+    assert out.stat().st_size > 20_000
