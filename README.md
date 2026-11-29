@@ -50,6 +50,7 @@ scripts/                        run_eval.py, analyze.py, aggregate.py, architect
 src/rtpscope/testbed/           fake network (netem.py), stats logger (stats.py), chrome driver, runner
 tests/                          pytest (*.py) and node:test (*.test.mjs)
 deploy/                         vps install (setup.sh, caddy, coturn, systemd), dev-turn.sh, deploy/README.md
+deploy/hetzner/                 hetzner deploy from your laptop: deploy.sh <host> <domain> --turn (see its README)
 certs/                          local tls certs, gitignored
 docs/meetings/                  meeting notes and decisions (ADRs)
 ```
@@ -66,7 +67,7 @@ Media goes browser to browser (mesh). The server only relays SDP and ICE candida
   .venv/bin/python -m rtpscope.call.server --cert certs/cert.pem --key certs/key.pem
   ```
 - **Phones on Wi-Fi don't connect:** run a local TURN server with `deploy/dev-turn.sh`. See "TURN on the LAN" in `deploy/README.md`.
-- **Hosted (HTTPS, STUN/TURN on a VPS):** see `deploy/README.md`.
+- **Hosted (HTTPS, STUN/TURN on a VPS):** `deploy/hetzner/deploy.sh <ssh-host> <domain> --turn` from your laptop (add `--dry-run` first). See `deploy/hetzner/README.md`; the older one-box guide is `deploy/README.md`.
 - **Check that TURN works:** add `?relay=1` to the URL. That forces all media through TURN.
 
 ### Config

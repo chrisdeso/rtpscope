@@ -4,11 +4,58 @@ One small VPS runs everything: the call server (signaling and the web page only;
 
 | file | installed as |
 |---|---|
-| `setup.sh` | run once as root, safe to re-run |
+| `deploy.sh` | run on **your laptop**: preflight, upload, remote setup.sh, health check |
+| `.env.example` | optional deploy.sh settings, copy to `.env` (gitignored) |
+| `setup.sh` | runs as root on the server, safe to re-run (deploy.sh calls it) |
 | `rtpscope-call.service` | `/etc/systemd/system/rtpscope-call.service` (runs as user `rtpscope`) |
 | `Caddyfile` | `/etc/caddy/Caddyfile` (HTTPS reverse proxy to `127.0.0.1:8087`) |
 | `turnserver.conf` | `/etc/turnserver.conf` (coturn, mode 640, holds the secret) |
 | generated | `/etc/rtpscope/call.env`: `STUN_URL`, `TURN_URL`, `TURN_SECRET`, `CALL_ARGS` |
+
+## What I need from Chris
+
+| item | example | notes |
+|---|---|---|
+| server IP or SSH alias | `203.0.113.7`, or `rtpscope` in `~/.ssh/config` | from the Hetzner console after creating the server |
+| SSH user + key | `root` + `~/.ssh/hetzner` | root, or a user with passwordless sudo. Load the key first: `ssh-add ~/.ssh/hetzner` |
+| domain / subdomain | `call.example.com` | or no domain: `203-0-113-7.sslip.io` |
+| DNS provider + A record | `call  A  203.0.113.7` | **Cloudflare: proxy OFF (grey cloud)** for this hostname. TURN/STUN (UDP 3478) and the relay ports can't go through Cloudflare's proxy, and Caddy needs to answer the certificate challenge itself |
+| OS version | Ubuntu 24.04 | setup.sh is written for it (python 3.12, coturn 4.6); deploy.sh warns on anything else |
+| TURN or not | `--turn` | recommended for the class demo (campus Wi-Fi / cellular NAT) |
+
+## One command from your laptop
+
+```sh
+cd ~/dev/rtpscope
+deploy/hetzner/deploy.sh root@203.0.113.7 call.example.com --turn --dry-run   # prints every step, touches nothing
+deploy/hetzner/deploy.sh root@203.0.113.7 call.example.com --turn             # the real thing, ~3 min
+```
+
+What it does:
+1. **Preflight**, and it stops if any check fails:
+   - SSH works with your key (BatchMode).
+   - You are root or have passwordless sudo.
+   - `dig +short A <domain>` contains the server's IPv4.
+   - It warns if the server isn't Ubuntu 24.04.
+2. **Upload** `git archive HEAD` of your checkout to `/tmp/rtpscope-src`. Only committed files go, so no `.venv`, `runs/`, certs or `.env`. With `--git`, the server clones `BRANCH` from GitHub instead (only once it is pushed).
+3. **Run `setup.sh` remotely** with `SRC_DIR=/tmp/rtpscope-src`:
+   - packages (Caddy, plus coturn with `--turn`)
+   - the `rtpscope` user and the venv
+   - the env file with the TURN secret, generated on the server and kept across runs
+   - the configs, `systemctl enable`, and ufw
+   - It is idempotent, so run it again after every change.
+4. **Health check from your laptop:**
+   - `https://<domain>/health` returns ok.
+   - A WebSocket handshake on `/ws` returns **101**.
+   - With `--turn`, coturn is active and listening on 3478/udp.
+
+### Rollback
+Before each upload deploy, setup.sh copies the running install to `/opt/rtpscope.prev`. To go back, run the `rollback:` line that deploy.sh prints at the end:
+```sh
+ssh root@203.0.113.7 "env DOMAIN=call.example.com WITH_TURN=1 APP_DIR=/opt/rtpscope BRANCH=main CALL_ARGS='' SRC_DIR=/opt/rtpscope.prev bash /opt/rtpscope.prev/deploy/hetzner/setup.sh"
+```
+
+To take the whole thing down: `ssh <host> systemctl disable --now rtpscope-call caddy coturn`. Then delete the server in the Hetzner console when the class is over.
 
 ## What you fill in
 
@@ -26,7 +73,7 @@ One small VPS runs everything: the call server (signaling and the web page only;
 1. **Create the server.** Hetzner Cloud console → Add server → location near Texas (Ashburn `ash` or Hillsboro `hil`) → **Ubuntu 24.04** → the smallest shared x86 plan (CPX11 or CX22 is plenty; the server never touches media unless TURN relays it) → add your SSH public key (`~/.ssh/hetzner.pub`) → create. Note the IPv4.
 2. **Firewall (optional).** If you attach a Hetzner Cloud Firewall, allow inbound: 22/tcp, 80/tcp, 443/tcp, 443/udp, 3478/tcp+udp, 49160-49260/udp. Otherwise `ufw` on the box (set up by `setup.sh`) is enough.
 3. **DNS.** Create the A record for your domain → server IPv4. Wait until `dig +short call.example.com` prints the IP. With no domain, skip this and use `DOMAIN=<ip-with-dashes>.sslip.io`: it resolves to that IP with no setup and still gets a real Let's Encrypt certificate.
-4. **Install.**
+4. **Install.** The easy way is `deploy.sh` from your laptop (above). Or do it by hand on the server:
    ```sh
    ssh -i ~/.ssh/hetzner root@203.0.113.7
    apt-get update && apt-get install -y git
@@ -83,6 +130,10 @@ systemctl disable --now rtpscope-call coturn caddy   # take it down
 Notes: rooms have no authentication, and the lobby's "Active meetings" list shows every live room to anyone who opens the page. Treat the URL as the thing to keep private, and delete the server after the presentation if you don't need it.
 
 ## Checked locally (no server yet)
+
+- `deploy.sh --dry-run`: prints the preflight, upload, remote setup and health-check commands without touching anything.
+- A real run against a bad host stops at the SSH preflight (exit 1).
+- `shellcheck` on `deploy.sh` and `setup.sh`: clean.
 
 - `bash -n` and `shellcheck` on `setup.sh`: clean.
 - `systemd-analyze verify` on the unit with the placeholders filled in: clean.
