@@ -63,6 +63,8 @@ def pct(xs, q):
 
 
 def f(v, digits=0):
+    if isinstance(v, str):
+        return v
     return "-" if v is None else f"{v:.{digits}f}"
 
 
@@ -94,20 +96,35 @@ def summarize(name, rows, start, end):
     return out
 
 
-def reaction_times(rows, start, end):
-    """seconds from fault start to the first lower rung / lower received height, and from fault
-    end until the received picture is back to 720p (per direction, then the worst of the two)."""
+def reaction_times(rows, start, end, strategy=None):
+    """seconds from fault start to the first step-down, and from fault end until the received
+    picture is back to 720p (per direction, then the worst of the two).
+
+    what counts as a step-down depends on who adapts:
+      S0  never adapts on purpose --> "n/a" (a number here would only be chrome's own drift)
+      S1  has no rung of ours --> the first sent frame height below the last one before the fault
+      S2/S3  the first tick on a rung below 720p (rung > 0)
+    """
     down, back = [], []
     for peer in {r["from"] for r in rows}:
         mine = [r for r in rows if r["from"] == peer]
-        hit = next((r["sec"] - start for r in mine if start and r["sec"] >= start
-                    and (isinstance(r["rung"], float) and r["rung"] > 0)), None)  # fmt: skip
+        during = [r for r in mine if start is not None and r["sec"] >= start]
+        if strategy == "S1" and start is not None:
+            h = "sendHeight"
+            before = [r[h] for r in mine if r["sec"] < start and isinstance(r[h], float)]
+            ref = before[-1] if before else None
+            drops = (r["sec"] - start for r in during
+                     if ref is not None and isinstance(r[h], float) and r[h] < ref)  # fmt: skip
+            hit = next(drops, None)
+        else:
+            hit = next((r["sec"] - start for r in during
+                        if isinstance(r["rung"], float) and r["rung"] > 0), None)  # fmt: skip
         down.append(hit)
         ok = next((r["sec"] - end for r in mine
                    if end and r["sec"] >= end and r["recvHeight"] == 720.0), None)  # fmt: skip
         back.append(ok)
     worst = lambda xs: None if None in xs or not xs else max(xs)  # noqa: E731
-    return worst(down), worst(back)
+    return ("n/a" if strategy == "S0" else worst(down)), worst(back)
 
 
 def plot(run_dir, data):
@@ -181,7 +198,7 @@ def main():
                 f"| {f(s['recv_fps'], 1)} | {f(s['latency_p50'])} / {f(s['latency_p95'])} "
                 f"| {f(s['rtt_p95'])} | {f(s['psnr'], 1)} | {f(s['freezes'])} |"
             )
-        down, back = reaction_times(rows, start, end)
+        down, back = reaction_times(rows, start, end, name)
         reactions.append(f"| {name} | {f(down, 1)} | {f(back, 1)} |")
     text = "\n".join([*lines, *reactions]) + "\n"
     (args.run_dir / "summary.md").write_text(text)
