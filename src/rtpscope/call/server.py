@@ -2,10 +2,12 @@
 # uuid for matching clients to "rooms"
 import argparse
 import base64
+import csv
 import hashlib
 import hmac
 import json
 import os
+import re
 import ssl
 import time
 import uuid
@@ -23,6 +25,16 @@ TURN_TTL = 12 * 60 * 60
 
 # stun/turn settings --> handed to every browser when it joins
 ICE = web.AppKey("ice", dict)
+# H1: folder for per-room stats CSVs, None = don't log (the default, e.g. on the vps)
+STATS_DIR = web.AppKey("stats_dir", object)
+
+# one row per sender->receiver pair per second, written by the browsers' adapters (adapt.js)
+STATS_FIELDS = [
+    "wall", "room", "from", "to", "strategy", "t", "rung", "rungName", "reason",
+    "sendBitrate", "sendFps", "sendHeight", "limitation", "estimate", "rttMs", "loss",
+    "recvBitrate", "recvFps", "recvHeight", "framesDropped", "freezeCount",
+    "jitterMs", "jitterBufferMs", "latencyMs", "psnr",
+]  # fmt: skip
 
 
 # client <> room data model.
@@ -91,6 +103,20 @@ def ice_servers(ice, peer_id):
     return servers
 
 
+# append one stats row to <stats_dir>/<room>.csv, header on first write
+def log_stats(stats_dir, room_name, sender, receiver, row):
+    path = Path(stats_dir) / f"{re.sub(r'[^A-Za-z0-9_-]', '_', room_name)}.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.exists()
+    record = {k: row.get(k) for k in STATS_FIELDS if isinstance(row, dict)}
+    record.update(wall=round(time.time(), 3), room=room_name, **{"from": sender, "to": receiver})
+    with path.open("a", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=STATS_FIELDS, extrasaction="ignore")
+        if new:
+            writer.writeheader()
+        writer.writerow(record)
+
+
 # websocket handler
 async def websocket_handler(request):
     # sdp + candidates are a few kb, no reason to accept the 4mb default
@@ -146,6 +172,16 @@ async def websocket_handler(request):
             if data.get("type") == "signal" and data.get("to") in room:
                 relay = {"type": "signal", "from": peer.id, "data": data.get("data")}
                 await send(room[data["to"]], relay)
+            # H1 stats --> csv, only when the server was started with --stats-dir
+            elif data.get("type") == "stats" and request.app[STATS_DIR]:
+                other = room.get(data.get("peer"))
+                log_stats(
+                    request.app[STATS_DIR],
+                    room_name,
+                    peer.name,
+                    other.name if other else data.get("peer"),
+                    data.get("row") or {},
+                )
     finally:
         room.pop(peer.id, None)
         if not room:
@@ -157,9 +193,10 @@ async def websocket_handler(request):
 
 
 # build server app without starting it
-def create_call_app(stun=None, turn=None, turn_secret=None):
+def create_call_app(stun=None, turn=None, turn_secret=None, stats_dir=None):
     app = web.Application()
     app[ICE] = {"stun": stun or [], "turn": turn or [], "turn_secret": turn_secret}
+    app[STATS_DIR] = stats_dir
     app.router.add_get("/", index)
     app.router.add_get("/health", health)
     app.router.add_get("/rooms", list_rooms)
@@ -184,6 +221,8 @@ def main():
     # stun/turn urls come from flags or env (the vps sets them in /etc/rtpscope/call.env)
     parser.add_argument("--stun", action="append", default=env_list("STUN_URL"))
     parser.add_argument("--turn", action="append", default=env_list("TURN_URL"))
+    # H1: write every browser's 1-s stats rows to <dir>/<room>.csv (experiments only)
+    parser.add_argument("--stats-dir", help="folder for per-room stats CSVs (off by default)")
     args = parser.parse_args()
     # secret only from env so it doesn't show up in ps
     turn_secret = os.environ.get("TURN_SECRET")
@@ -195,7 +234,9 @@ def main():
         ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         ssl_context.load_cert_chain(args.cert, args.key)
 
-    app = create_call_app(stun=args.stun, turn=args.turn, turn_secret=turn_secret)
+    app = create_call_app(
+        stun=args.stun, turn=args.turn, turn_secret=turn_secret, stats_dir=args.stats_dir
+    )
     web.run_app(app, host=args.host, port=args.port, ssl_context=ssl_context)
 
 
