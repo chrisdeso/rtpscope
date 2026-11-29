@@ -77,3 +77,38 @@ def test_rx_summary_per_phase(tmp_path):
     assert by_phase["fault"]["av_p50"] == 30 and by_phase["after"]["av_abs_p95"] == 10
     # late frames counted as growth of the counter inside the phase
     assert by_phase["fault"]["late"] == 29
+
+
+aggregate = load("aggregate")
+
+
+def fake_run(root, fps_in_fault):
+    """one run folder with an S2/ the way run_eval.py writes it: faults.csv + <room>.csv"""
+    d = root / "S2"
+    d.mkdir(parents=True)
+    t0 = 1000.0
+    (d / "faults.csv").write_text(
+        "wall,second,label,tc\n"
+        f"{t0},0,clean,\n{t0 + 45},45,500kbit,tbf rate 500kbit\n{t0 + 75},75,clean,\n"
+    )
+    cols = ["wall", "from", "rung", "sendHeight", "recvHeight", "recvFps", "freezeCount",
+            "sendBitrate", "latencyMs", "rttMs", "psnr", "jitterMs", "loss"]  # fmt: skip
+    lines = [",".join(cols)]
+    for sec in range(1, 120):
+        fault = 45 <= sec < 75
+        rung, h, fps = (2, 360, fps_in_fault) if fault else (0, 720, 30)
+        lines.append(f"{t0 + sec},a,{rung},{h},{h},{fps},0,300000,50,20,38,1,0")
+    (d / "S2.csv").write_text("\n".join(lines) + "\n")
+
+
+def test_aggregate_reports_median_and_range(tmp_path):
+    runs = []
+    for i, fps in enumerate((24, 27, 29)):
+        fake_run(tmp_path / f"r{i}", fps)
+        runs.append(tmp_path / f"r{i}")
+    table, reactions = aggregate.collect(runs)
+    assert table[("S2", "fault")]["recv_fps"] == [24, 27, 29]
+    text = aggregate.render(runs, table, reactions)
+    assert "| S2 | fault | 27.0 [24.0-29.0] |" in text
+    # every run steps down at the first fault tick and is back at 720p right after
+    assert "| S2 | 0.0 [0.0-0.0] | 0.0 [0.0-0.0] | 3 |" in text
