@@ -382,11 +382,14 @@ def find_faults(timeline: pd.DataFrame, run: Run) -> pd.DataFrame:
                     "evidence": "; ".join(f"{k}: {v}" for k, v in found.items()) or "-",
                     "net_step": step,
                     "agrees": agrees,
+                    # what netem was doing, as cause categories (for the confusion matrix)
+                    "injected": "+".join(sorted(expected))
+                    or ("clean" if step and step != "not applied" else ""),
                 }
             )
     columns = [
         "stream", "start_s", "end_s", "duration_s", "symptoms", "worst", "blame", "path",
-        "evidence", "net_step", "agrees",
+        "evidence", "net_step", "agrees", "injected",
     ]  # fmt: skip
     return pd.DataFrame(rows, columns=columns)
 
@@ -600,6 +603,26 @@ def accuracy(faults: pd.DataFrame) -> str:
     return f"blame matched the injected network condition for {right}/{len(judged)} drops"
 
 
+def confusion(faults: pd.DataFrame) -> pd.DataFrame:
+    """injected condition (rows) x blamed cause (columns), counting quality drops. the diagonal
+    (loss->loss, bandwidth->bandwidth, ...) is where the rules got it right"""
+    judged = faults[faults["injected"] != ""] if "injected" in faults else faults.iloc[0:0]
+    if judged.empty:
+        return pd.DataFrame()
+    blamed = judged["blame"].map(lambda b: SHORT.get(b, b))
+    return pd.crosstab(judged["injected"], blamed).rename_axis(index="injected", columns="blamed")
+
+
+def confusion_markdown(matrix: pd.DataFrame) -> str:
+    if matrix.empty:
+        return ""
+    cols = list(matrix.columns)
+    lines = ["| injected \\ blamed | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    for injected_as, row in matrix.iterrows():
+        lines.append(f"| {injected_as} | " + " | ".join(str(int(row[c])) for c in cols) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def analyze(path: Path, plot: bool = True) -> dict[str, Path]:
     run = load_run(path)
     timeline = build_timeline(run)
@@ -615,10 +638,12 @@ def analyze(path: Path, plot: bool = True) -> dict[str, Path]:
     timeline.to_csv(written["timeline"], index=False)
     faults.to_csv(written["faults"], index=False)
     note = accuracy(faults)
+    matrix = confusion_markdown(confusion(faults))
     written["faults_md"].write_text(
         f"# Quality drops: {run.meta.get('run_id', out.name)}\n\n"
         + to_markdown(faults)
         + (f"\n{note}\n" if note else "")
+        + (f"\n## Confusion matrix (drops)\n\n{matrix}" if matrix else "")
     )
     summary.to_csv(written["summary"], index=False)
     if plot:
@@ -639,6 +664,8 @@ def analyze(path: Path, plot: bool = True) -> dict[str, Path]:
             )
         if note:
             print(note)
+        if matrix:
+            print("\nconfusion matrix (injected x blamed):\n" + matrix)
     print("\nwrote " + ", ".join(p.name for p in written.values()))
     return written
 

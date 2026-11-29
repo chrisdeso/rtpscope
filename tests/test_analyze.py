@@ -229,3 +229,26 @@ def test_cli(tmp_path, capsys):
     assert "quality drops: 0" in capsys.readouterr().out
     assert analyze.main(["--latest", "--root", str(tmp_path), "--no-plot"]) == 0
     assert analyze.main([str(tmp_path / "missing")]) == 1
+
+
+def test_confusion_matrix_counts_injected_vs_blamed(tmp_path):
+    phases = [
+        CLEAN,
+        ("lossy-5", 15, {"loss_pct": 5, "fps": 12, "freezes": 1}, {"loss_pct": 5, "delay_ms": 20}),
+        ("clean-2", 15, {}, {}),
+        ("clean-3", 15, {"dropped": 10, "fps": 18}, {}),
+    ]
+    run_dir = make_run(tmp_path, phases)
+    faults = analyze.find_faults(analyze.build_timeline(analyze.load_run(run_dir)),
+                                 analyze.load_run(run_dir))  # fmt: skip
+    matrix = analyze.confusion(faults)
+    assert matrix.loc["loss", "loss"] >= 1
+    assert matrix.loc["clean", "receiver"] >= 1
+    md = analyze.confusion_markdown(matrix)
+    assert md.startswith("| injected \\ blamed |")
+
+
+def test_no_netem_means_no_confusion_matrix(tmp_path):
+    phase = ("lossy-5", 15, {"loss_pct": 5, "fps": 12}, {"loss_pct": 5})
+    faults = faults_for(tmp_path, phase, netem="off")
+    assert analyze.confusion(faults).empty
