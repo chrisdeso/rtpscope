@@ -2,7 +2,7 @@
 name: Bug
 about: Something is broken
 ---
-**What happened / expected**
+**Observed / expected**
 
 **Repro** (command, OS, capture/pixel hardware)
 

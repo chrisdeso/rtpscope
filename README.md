@@ -1,6 +1,6 @@
 # rtpscope
 
-Diagnose whose fault a degraded WebRTC call is: the **wire path** (RTP/RTCP on the network) or the **pixel path** (what actually gets rendered).
+Diagnose whose fault a degraded WebRTC call is: the **wire path** (RTP/RTCP on the network) or the **pixel path** (what gets rendered).
 
 CS 4372 Multimedia Systems, Texas State, Fall 2026. Owners per area are in `.github/CODEOWNERS`; who did what goes in `CONTRIBUTIONS.md`.
 
@@ -58,17 +58,17 @@ docs/meetings/                  meeting notes and decisions (ADRs)
 ## Call app
 Media goes browser to browser (mesh). The server only relays SDP and ICE candidates and hands out STUN/TURN settings.
 
-- **No camera?** Tick "Use a test pattern". It's also used automatically when the camera fails.
-- **Class demo / hotspot, one command:** `deploy/demo.sh` sets up the venv, a cert for this machine's LAN IP, local TURN (docker) and the server, then prints the URL. Re-run it after you switch networks. The manual steps are below.
-- **Another machine on the LAN:** the camera needs HTTPS (or localhost). Make a throwaway cert (replace `<lan-ip>`), then open `https://<lan-ip>:8087` and click through the warning once per device:
+- No camera? Tick "Use a test pattern". It's also used automatically when the camera fails.
+- Class demo / hotspot, one command: `deploy/demo.sh` sets up the venv, a cert for this machine's LAN IP, local TURN (docker) and the server, then prints the URL. Re-run it after you switch networks. The manual steps are below.
+- Another machine on the LAN: the camera needs HTTPS (or localhost). Make a throwaway cert (replace `<lan-ip>`), then open `https://<lan-ip>:8087` and click through the warning once per device:
   ```sh
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=rtpscope \
     -addext "subjectAltName=IP:<lan-ip>,DNS:localhost" -keyout certs/key.pem -out certs/cert.pem
   .venv/bin/python -m rtpscope.call.server --cert certs/cert.pem --key certs/key.pem
   ```
-- **Phones on Wi-Fi don't connect:** run a local TURN server with `deploy/dev-turn.sh`. See "TURN on the LAN" in `deploy/README.md`.
-- **Hosted (HTTPS, STUN/TURN on a VPS):** `deploy/hetzner/deploy.sh <ssh-host> <domain> --turn` from your laptop (add `--dry-run` first). See `deploy/hetzner/README.md`; the older one-box guide is `deploy/README.md`.
-- **Check that TURN works:** add `?relay=1` to the URL. That forces all media through TURN.
+- Phones on Wi-Fi don't connect: run a local TURN server with `deploy/dev-turn.sh`. See "TURN on the LAN" in `deploy/README.md`.
+- Hosted (HTTPS, STUN/TURN on a VPS): `deploy/hetzner/deploy.sh <ssh-host> <domain> --turn` from your laptop (add `--dry-run` first). See `deploy/hetzner/README.md`; the older one-box guide is `deploy/README.md`.
+- Check that TURN works: add `?relay=1` to the URL. That forces all media through TURN.
 
 ### Config
 | env | flag | meaning |
@@ -96,7 +96,7 @@ The newcomer sends the offers and everyone else only answers, so there's no glar
 Each browser picks how it adapts its outgoing video on the join form (or `?strategy=S0..S3`):
 S0 fixed 720p, S1 Chrome's own adaptation, S2 our 3-rung ladder driven by the bandwidth estimate,
 S3 the ladder plus a rising-delay rule (RTT). Code: `src/rtpscope/call/static/adapt.js` (pure
-`decide(state, stats, strategy)` + the 1-s `getStats` → `setParameters` loop) and `quality.js`
+`decide(state, stats, strategy)` + the 1-s `getStats` -> `setParameters` loop) and `quality.js`
 (PSNR-lite on the test pattern's color bars). Every tile shows the live rung and numbers
 (`hud.js`, toggled with the Stats button).
 
@@ -114,14 +114,14 @@ node --test tests/                                   # decide() on made-up trace
 ```
 
 Profiles (all start clean, break the network at 45 s, are clean again at 75 s; 125 s per run):
-`bw` = tbf 500 kbit/s, `delay` = netem delay 40 → 240 ms in 5-s steps, `loss` = 8 % random loss,
-`jitter` = netem delay 40 ms ± 30 ms. `summary.md` has, per strategy and phase: send bitrate,
+`bw` = tbf 500 kbit/s, `delay` = netem delay 40 -> 240 ms in 5-s steps, `loss` = 8 % random loss,
+`jitter` = netem delay 40 ms +-30 ms. `summary.md` has, per strategy and phase: send bitrate,
 received height and fps, estimated latency, RTT, jitter, RTCP loss, PSNR-lite, freezes, reaction
 times, and a second table with received audio jitter/loss/concealment and the A/V offset from
 `estimatedPlayoutTimestamp`. With `--rx` the second peer is the python receiver below, and a third
 table adds **measured** end-to-end delay (barcode) and A/V offset (flash vs beep).
 
-**Python receiver** (`src/rtpscope/receiver/`, Caleb's work, ported from `python-receiver`): an
+The python receiver (`src/rtpscope/receiver/`, Caleb's work, ported from `python-receiver`) is an
 aiortc peer that joins a room like a browser, plays frames through its own jitter buffer (playout
 delay = p95 of the arrival spread + margin), puts audio and video on one clock with the RTCP
 sender reports, and reads the test pattern at the output: the barcode gives end-to-end delay,
@@ -154,7 +154,7 @@ Output goes to `runs/<time>-<scenario>/` (gitignored):
 
 Before the scenario clock starts, the runner waits (up to `--settle 45` s) for the video to finish ramping up. A new call starts around 270p and climbs for ~25 s while reporting `qualityLimitationReason=bandwidth` on a perfect network, and impairing during that ramp would mix the two up. `t_s = 0` is when the scenario starts.
 
-**Whose fault was it** (`analyze.py`, needs `pip install -e '.[analysis]'`):
+Fault table (`analyze.py`, needs `pip install -e '.[analysis]'`):
 ```sh
 .venv/bin/python -m rtpscope.testbed.analyze --latest      # or runs/<run id>
 ```
@@ -169,7 +169,7 @@ It adds these files to the run folder:
 
 A drop is a second where received fps < 70% of the clean baseline, resolution goes down, bitrate falls below half, or a freeze starts, compared against the clean lead-in. Each second gets a cause from the same second and the one before, and a new drop starts when the cause changes. When several causes show up together, the network one wins (loss, then bandwidth, then delay), because it also explains the side effects. Thresholds are in `THRESHOLDS` at the top of `analyze.py`. Every verdict prints its evidence, so it can be checked by hand.
 
-**The fake network** is Linux `tc netem` on loopback (both browsers run on one machine). Only UDP goes through it, so media, RTCP and STUN get impaired, but the signaling websocket (TCP) and DNS never do. Each packet goes through netem once per direction, so `delay_ms` is one way (RTT = 2x). It also hits any other localhost UDP on the machine during a run. Built-in scenarios start and end clean: `baseline`, `loss-staircase`, `bandwidth-staircase`, `delay-jitter`, `mixed`. `--scenario` also takes one profile name (held the whole run) or a JSON file:
+The fake network is Linux `tc netem` on loopback (both browsers run on one machine). Only UDP goes through it, so media, RTCP and STUN get impaired, but the signaling websocket (TCP) and DNS never do. Each packet goes through netem once per direction, so `delay_ms` is one way (RTT = 2x). It also hits any other localhost UDP on the machine during a run. Built-in scenarios start and end clean: `baseline`, `loss-staircase`, `bandwidth-staircase`, `delay-jitter`, `mixed`. `--scenario` also takes one profile name (held the whole run) or a JSON file:
 ```json
 {"name": "burst", "duration_s": 60,
  "steps": [{"at_s": 0, "profile": "clean"},
