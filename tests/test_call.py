@@ -7,7 +7,7 @@ import time
 from aiohttp.test_utils import TestClient, TestServer
 
 from rtpscope.call import server
-from rtpscope.call.server import MAX_PEERS, create_call_app
+from rtpscope.call.server import create_call_app
 
 
 def run(test, app=None):
@@ -69,11 +69,27 @@ def test_rooms_are_separate():
     run(test)
 
 
-def test_room_full():
+def test_room_full_with_cap():
     async def test(client):
-        sockets = [(await join(client, name=str(i)))[0] for i in range(MAX_PEERS)]
+        sockets = [(await join(client, name=str(i)))[0] for i in range(3)]
         _, reply = await join(client, name="late")
         assert reply["type"] == "error"
+        for ws in sockets:
+            await ws.close()
+
+    run(test, create_call_app(max_peers=3))
+
+
+def test_no_cap_by_default():
+    async def test(client):
+        sockets = []
+        for i in range(12):
+            ws, reply = await join(client, name=str(i))
+            assert reply["type"] == "welcome"
+            sockets.append(ws)
+        listed = await (await client.get("/rooms")).json()
+        assert listed[0]["max"] is None
+        assert len(listed[0]["peers"]) == 12
         for ws in sockets:
             await ws.close()
 
@@ -99,7 +115,7 @@ def test_active_rooms_listed():
         listed = await (await client.get("/rooms")).json()
         assert [r["room"] for r in listed] == ["lab", "other"]
         assert listed[0]["peers"] == ["alice", "bob"]
-        assert listed[0]["max"] == MAX_PEERS
+        assert listed[0]["max"] is None
         assert listed[0]["started"] <= time.time()
 
         for ws in (a, b, c):

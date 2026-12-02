@@ -8,6 +8,7 @@ const VIDEO = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ide
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const RELAY_ONLY = params.has("relay");
+const MIC_ON = params.get("mic") === "on";
 let strategy = STRATEGIES[params.get("strategy")] ? params.get("strategy") : DEFAULT_STRATEGY;
 
 const peers = new Map();
@@ -74,6 +75,10 @@ async function join(room, name, usePattern) {
   const media = await getMedia(usePattern, name);
   localStream = media.stream;
   localTile = addTile(`${name} (you)`, localStream, { local: true, pattern: media.pattern });
+  const micOn = media.pattern || MIC_ON;
+  localStream.getAudioTracks().forEach((t) => (t.enabled = micOn));
+  $("mic").classList.toggle("off", !micOn);
+  if (!micOn) toast("your mic is muted, press Mic to talk");
 
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);
@@ -267,12 +272,13 @@ function el(tag, className, text) {
 }
 
 function meetingRow(meeting) {
-  const full = meeting.peers.length >= meeting.max;
+  const full = meeting.max != null && meeting.peers.length >= meeting.max;
   const row = el("li", `meeting${full ? " full" : ""}`);
   row.title = meeting.peers.join(", ");
   const info = el("div", "info");
   const who = el("div", "who");
-  who.append(el("span", "count", `${meeting.peers.length}/${meeting.max} · ${since(meeting.started)}`), ` · ${meeting.peers.join(", ")}`);
+  const count = meeting.max == null ? `${meeting.peers.length}` : `${meeting.peers.length}/${meeting.max}`;
+  who.append(el("span", "count", `${count} · ${since(meeting.started)}`), ` · ${meeting.peers.join(", ")}`);
   info.append(el("div", "room", meeting.room), who);
   const button = el("button", full ? "" : "primary", full ? "Full" : "Join");
   button.disabled = full;
