@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const RELAY_ONLY = params.has("relay");
 const MIC_ON = params.get("mic") === "on";
+const CAM_ON = params.get("cam") === "on";
 let strategy = STRATEGIES[params.get("strategy")] ? params.get("strategy") : DEFAULT_STRATEGY;
 
 const peers = new Map();
@@ -78,7 +79,10 @@ async function join(room, name, usePattern) {
   const micOn = media.pattern || MIC_ON;
   localStream.getAudioTracks().forEach((t) => (t.enabled = micOn));
   $("mic").classList.toggle("off", !micOn);
-  if (!micOn) toast("your mic is muted, press Mic to talk");
+  const camOn = media.pattern || CAM_ON;
+  localStream.getVideoTracks().forEach((t) => (t.enabled = camOn));
+  $("cam").classList.toggle("off", !camOn);
+  if (!micOn || !camOn) toast("you join with mic and camera off, press Mic or Cam to turn them on");
 
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);

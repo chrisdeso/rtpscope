@@ -15,7 +15,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 STATIC = Path(__file__).parent / "static"
-MAX_PEERS = None
+MAX_PEERS = 10
 TURN_TTL = 12 * 60 * 60
 
 ICE = web.AppKey("ice", dict)
@@ -51,7 +51,7 @@ async def list_rooms(request):
         {
             "room": name,
             "peers": [p.name for p in room.values()],
-            "max": request.app[PEER_CAP],
+            "max": request.app[PEER_CAP] or None,
             "started": started.get(name),
         }
         for name, room in rooms.items()
@@ -198,7 +198,9 @@ def main():
     parser.add_argument("--stun", action="append", default=env_list("STUN_URL"))
     parser.add_argument("--turn", action="append", default=env_list("TURN_URL"))
     parser.add_argument("--stats-dir", help="folder for per-room stats CSVs (off by default)")
-    parser.add_argument("--max-peers", type=int, help="cap on people per room (no cap by default)")
+    parser.add_argument(
+        "--max-peers", type=int, default=MAX_PEERS, help="cap on people per room, 0 for no cap"
+    )
     args = parser.parse_args()
     turn_secret = os.environ.get("TURN_SECRET")
     if args.turn and not turn_secret:
