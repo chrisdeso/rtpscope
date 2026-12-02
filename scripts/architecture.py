@@ -1,17 +1,8 @@
-"""architecture.py --> results/architecture.png, the system figure for the report and slides.
-
-    python scripts/architecture.py [--out results/architecture.png]
-
-Drawn from code (matplotlib boxes + arrows) so it stays in sync with the repo and needs no
-drawing tool. Four paths: media (RTP), RTCP feedback (adaptation), signaling, stats -> CSV.
-"""
-
 import argparse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# name --> (x, y, w, h, title, lines). units = figure-ish coordinates on a 16 x 9 canvas
 # fmt: off
 BOXES = {
     "a": (0.3, 4.6, 4.4, 3.9, "Browser A (sender)", [
@@ -59,7 +50,6 @@ BOXES = {
 }
 # fmt: on
 
-# (from, to, label, color, style)
 ARROWS = [
     ("a", "net", "RTP/SRTP media", "#2a6fdb", "-"),
     ("net", "b", "", "#2a6fdb", "-"),
@@ -74,6 +64,7 @@ ARROWS = [
 
 def center(box, side):
     x, y, w, h = box[:4]
+
     return {
         "l": (x, y + h / 2), "r": (x + w, y + h / 2),
         "t": (x + w / 2, y + h), "b": (x + w / 2, y),
@@ -81,12 +72,12 @@ def center(box, side):
 
 
 def anchors(src, dst):
-    """pick the facing sides of two boxes"""
     (sx, sy, sw, _), (dx, dy, dw, _) = src[:4], dst[:4]
     if sx + sw <= dx:
         return center(src, "r"), center(dst, "l")
     if dx + dw <= sx:
         return center(src, "l"), center(dst, "r")
+
     return (center(src, "b"), center(dst, "t")) if sy > dy else (center(src, "t"), center(dst, "b"))
 
 
@@ -108,7 +99,6 @@ def draw(out):
         body = "\n".join(lines)
         ax.text(x + 0.15, y + h - 0.8, body, fontsize=10.5, va="top", family="monospace")
     for src, dst, label, color, style in ARROWS:
-        # the feedback arrow runs above the media path so the two don't overlap
         if (src, dst) == ("b", "a"):
             p0, p1 = (11.3, 8.1), (4.7, 8.1)
         else:
@@ -118,20 +108,23 @@ def draw(out):
         if label:
             mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
             if (src, dst) == ("a", "net"):
-                mx, my = 8.0, 4.8  # in the gap under the network box, clear of other arrows
+                mx, my = 8.0, 4.8
                 label = "blue = RTP/SRTP media"
             ax.text(mx, my + 0.15, label, fontsize=10, color=color, ha="center",
                     bbox={"fc": "white", "ec": "none", "pad": 1})  # fmt: skip
     ax.set_title("rtpscope: media, feedback, signaling and measurement paths", fontsize=15)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=130, bbox_inches="tight")
+
     return out
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=ROOT / "results" / "architecture.png")
-    print(f"wrote {draw(parser.parse_args().out)}")
+    args = parser.parse_args()
+    out = draw(args.out)
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

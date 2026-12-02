@@ -1,27 +1,4 @@
 #!/usr/bin/env bash
-# setup.sh --> fresh hetzner cloud vps (ubuntu 24.04) --> rtpscope call server + caddy + coturn + ufw
-#
-# run as root on the server (see README.md in this folder):
-#   curl -fsSLO https://raw.githubusercontent.com/chrisdeso/rtpscope/main/deploy/hetzner/setup.sh
-#   DOMAIN=call.example.com bash setup.sh
-# or from a clone: DOMAIN=call.example.com deploy/hetzner/setup.sh
-#
-# settings (env vars):
-#   DOMAIN      required. the name whose DNS A record points at this server
-#   REPO_URL    default https://github.com/chrisdeso/rtpscope.git (public repo, no login needed)
-#   BRANCH      default main
-#   APP_DIR     default /opt/rtpscope
-#   APP_USER    default rtpscope (system user the service runs as, no shell, no login)
-#   SSH_PORT    default 22 (kept open in ufw so you don't lock yourself out)
-#   PUBLIC_IP   default: detected from the default route
-#   CALL_ARGS   extra server flags, e.g. "--stats-dir /var/lib/rtpscope/stats" to log call stats
-#   WITH_TURN   default 1: install coturn (STUN + TURN). 0 = public STUN only, no relay
-#   SRC_DIR     install from this folder (deploy.sh uploads `git archive HEAD` there) instead of
-#               cloning REPO_URL; the previous install is kept in $APP_DIR.prev for rollback
-#   SKIP_UFW=1  leave the firewall alone (e.g. you only use the hetzner cloud firewall)
-#
-# safe to re-run (after changing DOMAIN, or to update the code): it pulls, reinstalls and restarts,
-# and keeps the TURN secret it generated the first time.
 set -euo pipefail
 
 : "${DOMAIN:?set DOMAIN, e.g. DOMAIN=call.example.com bash setup.sh}"
@@ -57,7 +34,6 @@ fi
 
 if [[ -n $SRC_DIR ]]; then
   echo "--> code in $APP_DIR (from $SRC_DIR)"
-  # keep what's running now, so a bad deploy can be undone (README "Rollback")
   if [[ -d $APP_DIR && $SRC_DIR != "$APP_DIR.prev" ]]; then
     rsync -a --delete --exclude .venv "$APP_DIR/" "$APP_DIR.prev/"
   fi
@@ -72,7 +48,6 @@ else
   echo "--> code in $APP_DIR ($BRANCH)"
   git clone -q --branch "$BRANCH" "$REPO_URL" "$APP_DIR"
 fi
-# templates come from the checked-out branch, so a re-run always uses the matching versions
 if [[ -f $APP_DIR/deploy/hetzner/rtpscope-call.service ]]; then HERE="$APP_DIR/deploy/hetzner"; fi
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 
@@ -97,7 +72,6 @@ TURN_SECRET=$TURN_SECRET
 CALL_ARGS=$CALL_ARGS
 EOF
   else
-    # no relay: browsers only learn their public address, calls behind strict NATs may fail
     cat >"$ENV_FILE" <<EOF
 # written by deploy/hetzner/setup.sh (WITH_TURN=0: public STUN only, no TURN relay)
 STUN_URL=stun:stun.l.google.com:19302
@@ -113,7 +87,6 @@ if [[ $WITH_TURN == 1 ]]; then
     "$HERE/turnserver.conf" >/etc/turnserver.conf
   chmod 640 /etc/turnserver.conf
   if getent group turnserver >/dev/null; then chgrp turnserver /etc/turnserver.conf; fi
-  # older coturn packages ship disabled
   if [[ -f /etc/default/coturn ]]; then
     sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn
   fi
@@ -134,13 +107,13 @@ systemctl restart "${SERVICES[@]}"
 
 if [[ ${SKIP_UFW:-} != 1 ]]; then
   echo "--> firewall (ufw)"
-  ufw allow "$SSH_PORT/tcp"  # ssh first, so enabling can't lock us out
-  ufw allow 80/tcp           # let's encrypt http challenge + redirect to https
-  ufw allow 443/tcp          # https + websocket signaling
-  ufw allow 443/udp          # http/3
+  ufw allow "$SSH_PORT/tcp"
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+  ufw allow 443/udp
   if [[ $WITH_TURN == 1 ]]; then
-    ufw allow 3478             # stun/turn, udp + tcp
-    ufw allow 49160:49260/udp  # turn relay ports, must match turnserver.conf
+    ufw allow 3478
+    ufw allow 49160:49260/udp
   fi
   ufw --force enable
 fi

@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# deploy.sh --> push the committed code to a hetzner vps and (re)run setup.sh there, from your laptop
-#
-#   deploy/hetzner/deploy.sh <ssh-host> <domain> [--turn] [--git] [--dry-run]
-#
-#   <ssh-host>  anything ssh accepts: root@203.0.113.7, or an alias from ~/.ssh/config
-#   <domain>    the name whose DNS A record points at that server (or <ip-with-dashes>.sslip.io)
-#   --turn      also install + configure coturn (STUN/TURN relay, opens 3478 + 49160-49260/udp).
-#               recommended for the class demo: without it, calls behind strict NATs can fail
-#   --git       let the server `git clone` BRANCH from github instead of uploading this checkout
-#               (only works once the branch is pushed)
-#   --dry-run   print every command instead of running it; touches nothing, needs no server
-#
-# default delivery: `git archive HEAD` of this checkout (committed files only, so no .venv,
-# runs/, certs or .env) is uploaded to /tmp/rtpscope-src and setup.sh installs it from there,
-# keeping the previous install in /opt/rtpscope.prev. setup.sh is idempotent: re-run deploy.sh
-# after every change. optional settings come from deploy/hetzner/.env (see .env.example).
 set -euo pipefail
 
 usage() {
-  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  cat <<'EOF'
+deploy.sh --> push the committed code to a hetzner vps and (re)run setup.sh there, from your laptop
+
+  deploy/hetzner/deploy.sh <ssh-host> <domain> [--turn] [--git] [--dry-run]
+
+  <ssh-host>  anything ssh accepts: root@203.0.113.7, or an alias from ~/.ssh/config
+  <domain>    the name whose DNS A record points at that server (or <ip-with-dashes>.sslip.io)
+  --turn      also install + configure coturn (STUN/TURN relay, opens 3478 + 49160-49260/udp).
+              recommended for the class demo: without it, calls behind strict NATs can fail
+  --git       let the server `git clone` BRANCH from github instead of uploading this checkout
+              (only works once the branch is pushed)
+  --dry-run   print every command instead of running it; touches nothing, needs no server
+
+EOF
   exit "${1:-1}"
 }
 
@@ -37,7 +34,6 @@ done
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-# optional overrides (BRANCH, CALL_ARGS, SSH_OPTS, ...), never committed
 if [[ -f $HERE/.env ]]; then
   # shellcheck disable=SC1091
   set -a && . "$HERE/.env" && set +a
@@ -48,14 +44,12 @@ CALL_ARGS="${CALL_ARGS:-}"
 SSH_OPTS="${SSH_OPTS:-}"
 SRC=/tmp/rtpscope-src
 
-# shellcheck disable=SC2086  # SSH_OPTS is a list of flags on purpose
+# shellcheck disable=SC2086
 ssh_() { ssh $SSH_OPTS -o ConnectTimeout=10 "$HOST" "$@"; }
 say() { printf '\n--> %s\n' "$*"; }
-# run a local command, or just show it with --dry-run
 run() {
   if [[ $DRY == 1 ]]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi
 }
-# same for a command on the server
 remote() {
   if [[ $DRY == 1 ]]; then printf '[dry-run] ssh %s "%s"\n' "$HOST" "$*"; else ssh_ "$*"; fi
 }
@@ -98,7 +92,6 @@ if [[ $GIT == 1 ]]; then
   say "server clones $BRANCH from github"
   remote "command -v git >/dev/null || { ${SUDO:+$SUDO }apt-get update -q && ${SUDO:+$SUDO }apt-get install -yq git; }"
   remote "rm -rf $SRC && git clone -q --depth 1 --branch $BRANCH https://github.com/chrisdeso/rtpscope.git $SRC"
-  # setup.sh still installs from the clone in $SRC, so rollback works the same way
 else
   say "upload $(git -C "$REPO" rev-parse --short HEAD) (committed files only)"
   if [[ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]]; then
@@ -118,7 +111,6 @@ say "health check from here"
 URL="https://$DOMAIN"
 run curl -fsS --max-time 20 "$URL/health"
 [[ $DRY == 1 ]] || echo
-# a websocket handshake must come back as 101 Switching Protocols
 WS_ARGS=(-s -o /dev/null -w '%{http_code}' --http1.1 --max-time 5
   -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13'
   -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$URL/ws")

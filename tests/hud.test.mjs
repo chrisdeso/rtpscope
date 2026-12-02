@@ -1,4 +1,3 @@
-// hud.test.mjs --> the tile's live numbers come straight from the adapter row
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

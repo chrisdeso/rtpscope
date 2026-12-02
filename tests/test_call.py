@@ -10,7 +10,6 @@ from rtpscope.call import server
 from rtpscope.call.server import MAX_PEERS, create_call_app
 
 
-# spin the app up on a random port for one test, no pytest-aiohttp needed
 def run(test, app=None):
     async def main():
         async with TestClient(TestServer(app or create_call_app())) as client:
@@ -22,6 +21,7 @@ def run(test, app=None):
 async def join(client, room="lab", name="a"):
     ws = await client.ws_connect("/ws")
     await ws.send_json({"type": "join", "room": room, "name": name})
+
     return ws, await ws.receive_json(timeout=2)
 
 
@@ -45,7 +45,6 @@ def test_join_relay_leave():
         joined = await a.receive_json(timeout=2)
         assert joined == {"type": "peer-joined", "id": welcome_b["id"], "name": "bob"}
 
-        # bob offers to alice --> server passes it on with bob's id as "from"
         offer = {"sdp": {"type": "offer", "sdp": "v=0"}}
         await b.send_json({"type": "signal", "to": welcome_a["id"], "data": offer})
         relayed = await a.receive_json(timeout=2)
@@ -105,7 +104,6 @@ def test_active_rooms_listed():
 
         for ws in (a, b, c):
             await ws.close()
-        # give the server a beat to run the handlers' cleanup
         await asyncio.sleep(0.05)
         assert await (await client.get("/rooms")).json() == []
 
@@ -122,7 +120,6 @@ def test_no_ice_servers_by_default():
     run(test)
 
 
-# turn login has to be what coturn's use-auth-secret expects or browsers silently can't relay
 def test_turn_credentials():
     async def test(client):
         a, welcome = await join(client)

@@ -1,6 +1,3 @@
-// hud.js --> the live numbers on each tile (the "stats panel"): one adapter row --> 4 short lines.
-// same row that goes to the server CSV, so the demo shows exactly what the experiments log
-
 const fmt = (v, digits = 0) => (v == null || v === "" || Number.isNaN(Number(v)) ? "-" : Number(v).toFixed(digits));
 
 export function hudText(row) {

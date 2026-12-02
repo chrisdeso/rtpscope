@@ -1,4 +1,3 @@
-# scripts/run_eval.py + scripts/analyze.py: the fault timings and the reaction-time rules
 import importlib.util
 from pathlib import Path
 
@@ -9,6 +8,7 @@ def load(name):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+
     return mod
 
 
@@ -17,16 +17,13 @@ analyze = load("analyze")
 
 
 def test_faults_start_after_chrome_warmup():
-    # chrome needs ~27 s to ramp up to 720p, so nothing may break the network before 45 s
     for name, steps in run_eval.PROFILES.items():
         broken = [start for start, args, _ in steps if args]
         assert min(broken) >= 45, name
-        # and every profile ends clean, with room to recover inside the default 125 s
         assert steps[-1][1] is None and steps[-1][0] <= 75, name
 
 
 def rows(peer, ticks):
-    # ticks: (sec, rung, sendHeight, recvHeight)
     return [
         {"from": peer, "sec": float(s), "rung": rung, "sendHeight": sh, "recvHeight": rh}
         for s, rung, sh, rh in ticks
@@ -41,7 +38,6 @@ def test_reaction_s0_is_not_applicable():
 
 
 def test_reaction_s1_uses_first_send_height_drop():
-    # S1 has no rung (empty string in the csv), chrome lowers the sent height itself
     data = rows("a", [(44, "", 720.0, 720.0), (46, "", 720.0, 720.0), (48, "", 540.0, 540.0),
                       (77, "", 720.0, 720.0)])  # fmt: skip
     down, back = analyze.reaction_times(data, 45, 75, "S1")
@@ -61,7 +57,6 @@ def test_jitter_profile_is_injected_with_netem():
 
 
 def test_rx_summary_per_phase(tmp_path):
-    # rx.csv as the python receiver writes it: one audio + one video row per second
     from rtpscope.receiver.player import FIELDS
 
     lines = [",".join(FIELDS)]
@@ -72,18 +67,16 @@ def test_rx_summary_per_phase(tmp_path):
         lines.append(f"{1000 + sec},a,video,1,{sec},{late},0,,50,20,1,2,{av},{e2e}")
     (tmp_path / "rx.csv").write_text("\n".join(lines) + "\n")
     rx = analyze.load_rx(tmp_path, 1000.0)
-    by_phase = {s["phase"]: s for s in analyze.summarize_rx("S2", rx, 45, 75)}
-    assert by_phase["before"]["e2e_p50"] == 120 and by_phase["fault"]["e2e_p50"] == 220
-    assert by_phase["fault"]["av_p50"] == 30 and by_phase["after"]["av_abs_p95"] == 10
-    # late frames counted as growth of the counter inside the phase
-    assert by_phase["fault"]["late"] == 29
+    phase_dict = {s["phase"]: s for s in analyze.summarize_rx("S2", rx, 45, 75)}
+    assert phase_dict["before"]["e2e_p50"] == 120 and phase_dict["fault"]["e2e_p50"] == 220
+    assert phase_dict["fault"]["av_p50"] == 30 and phase_dict["after"]["av_abs_p95"] == 10
+    assert phase_dict["fault"]["late"] == 29
 
 
 aggregate = load("aggregate")
 
 
 def fake_run(root, fps_in_fault):
-    """one run folder with an S2/ the way run_eval.py writes it: faults.csv + <room>.csv"""
     d = root / "S2"
     d.mkdir(parents=True)
     t0 = 1000.0
@@ -110,14 +103,13 @@ def test_aggregate_reports_median_and_range(tmp_path):
     assert table[("S2", "fault")]["recv_fps"] == [24, 27, 29]
     text = aggregate.render(runs, table, reactions)
     assert "| S2 | fault | 27.0 [24.0-29.0] |" in text
-    # every run steps down at the first fault tick and is back at 720p right after
     assert "| S2 | 0.0 [0.0-0.0] | 0.0 [0.0-0.0] | 3 |" in text
 
 
 def test_timeline_plot_has_rung_and_av_panels(tmp_path):
     fake_run(tmp_path, 25)
-    data = {"S2": analyze.load(tmp_path / "S2")}
-    analyze.plot(tmp_path, data)
+    data_dict = {"S2": analyze.load(tmp_path / "S2")}
+    analyze.plot(tmp_path, data_dict)
     assert (tmp_path / "timeline.png").stat().st_size > 10_000
 
 

@@ -1,35 +1,23 @@
-// call.js --> browser side of the call: media, signaling, one RTCPeerConnection per person, ui
-
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
 import { hudText } from "./hud.js";
 import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
 
-// ask for 720p30, the browser falls back to whatever the camera can do
 const VIDEO = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-// ?relay=1 --> force everything through turn, for checking the vps relay actually works
 const RELAY_ONLY = params.has("relay");
-// H1: ?strategy=S0..S3 picks the adaptation strategy (the dropdown shows it too)
 let strategy = STRATEGIES[params.get("strategy")] ? params.get("strategy") : DEFAULT_STRATEGY;
 
-// peer id --> { name, pc, tile }
 const peers = new Map();
 let ws = null;
 let localStream = null;
 let localTile = null;
 let stopPattern = null;
 let iceServers = [];
-// handle server messages one at a time --> a candidate can't race ahead of its sdp
 let inbox = Promise.resolve();
 
-// ---- media
-
-// test pattern --> canvas video for measured runs and machines without a camera.
-// color bars (the PSNR reference, quality.js) + barcode and flash square (pattern.js, read by the
-// python receiver for end-to-end delay and a/v sync) + a moving block and a clock
 function startPattern(label) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
   const ctx = canvas.getContext("2d");
@@ -37,15 +25,12 @@ function startPattern(label) {
   let frame = 0;
   const draw = () => {
     const ms = Date.now();
-    // same bars quality.js redraws as the PSNR reference
     drawBars(ctx, w, h);
     drawMarkers(ctx, w, h, ms);
     ctx.fillStyle = "#111";
     ctx.fillRect(0, h * 0.75, w, h * 0.25);
-    // moving block so you can tell it's live (and spot freezes)
     ctx.fillStyle = "#fff";
     ctx.fillRect((frame * 8) % w, h * 0.75, 24, h * 0.25);
-    // clock + label bottom-right, the name chip covers bottom-left
     ctx.textAlign = "right";
     ctx.font = "bold 44px monospace";
     ctx.fillText(`${label}  #${frame}`, w - 40, h * 0.86);
@@ -73,7 +58,6 @@ async function getMedia(usePattern, name) {
   }
   const stream = startPattern(name);
   const stopVideo = stopPattern;
-  // beeps always (a/v sync reference), the mic mixed in if there is one
   const stopAudio = await patternAudio(stream);
   stopPattern = () => {
     stopVideo();
@@ -81,8 +65,6 @@ async function getMedia(usePattern, name) {
   };
   return { stream, pattern: true };
 }
-
-// ---- signaling
 
 function send(message) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
@@ -110,7 +92,6 @@ async function join(room, name, usePattern) {
 
 async function onMessage(message, room) {
   switch (message.type) {
-    // we're in --> offer to everyone already here
     case "welcome":
       iceServers = message.iceServers ?? [];
       setConn("open");
@@ -121,7 +102,6 @@ async function onMessage(message, room) {
         send({ type: "signal", to: p.id, data: { sdp: pc.localDescription } });
       }
       break;
-    // someone new --> set up the pc and wait for their offer
     case "peer-joined":
       connect(message.id, message.name);
       toast(`${message.name} joined`);
@@ -155,8 +135,6 @@ async function onSignal(from, data) {
   }
 }
 
-// ---- peer connections
-
 function connect(id, name) {
   const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: RELAY_ONLY ? "relay" : "all" });
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
@@ -173,7 +151,6 @@ function connect(id, name) {
   };
   pc.onconnectionstatechange = () => {
     tile.querySelector(".dot").className = `dot ${pc.connectionState}`;
-    // H1: once media flows, start the 1-s stats --> decide --> setParameters loop for this peer
     if (pc.connectionState === "connected" && !peer.stopAdapter) {
       const probe = makeProbe(tile.querySelector("video"));
       peer.stopAdapter = startAdapter(pc, { strategy, probe, onTick: (row) => onStats(id, tile, row) });
@@ -212,13 +189,9 @@ function leave() {
   $("room-pill").hidden = true;
   $("mic").classList.remove("off");
   $("cam").classList.remove("off");
-  // back in the lobby --> don't wait for the next poll
   refreshMeetings();
 }
 
-// ---- H1: one stats row per peer per second --> HUD on their tile + server CSV (if logging is on)
-
-// "Stats" button shows / hides the numbers on every tile
 let showStats = true;
 
 function onStats(id, tile, row) {
@@ -228,8 +201,6 @@ function onStats(id, tile, row) {
   send({ type: "stats", peer: id, row });
 }
 
-// ---- ui
-
 function addTile(name, stream, { local = false, pattern = false } = {}) {
   const tile = $("tile-template").content.firstElementChild.cloneNode(true);
   const video = tile.querySelector("video");
@@ -237,7 +208,6 @@ function addTile(name, stream, { local = false, pattern = false } = {}) {
   tile.classList.toggle("local", local);
   tile.classList.toggle("pattern", pattern);
   if (local) {
-    // never play our own mic back
     video.muted = true;
     tile.querySelector(".dot").className = "dot connected";
   }
@@ -273,7 +243,6 @@ function toast(text) {
   toastTimer = setTimeout(() => ($("toast").hidden = true), 3000);
 }
 
-// mute / camera off without renegotiating (disabled video just sends black frames)
 function toggle(kind, button) {
   const tracks = localStream?.getTracks().filter((t) => t.kind === kind) ?? [];
   if (!tracks.length) return toast(`no ${kind === "audio" ? "mic" : "camera"}`);
@@ -282,11 +251,8 @@ function toggle(kind, button) {
   button.classList.toggle("off", !enabled);
 }
 
-// ---- active meetings --> poll /rooms while the lobby is showing
-
 const MEETINGS_INTERVAL_MS = 3000;
 
-// seconds since epoch --> "just started" / "12m" / "1h 5m"
 function since(started) {
   const mins = Math.floor((Date.now() / 1000 - started) / 60);
   if (!started || mins < 1) return "just started";
@@ -300,11 +266,9 @@ function el(tag, className, text) {
   return node;
 }
 
-// one row per room. textContent only --> room + people names come from other users
 function meetingRow(meeting) {
   const full = meeting.peers.length >= meeting.max;
   const row = el("li", `meeting${full ? " full" : ""}`);
-  // long name lists get cut off, full list on hover
   row.title = meeting.peers.join(", ");
   const info = el("div", "info");
   const who = el("div", "who");
@@ -332,7 +296,6 @@ async function refreshMeetings() {
   $("no-meetings").hidden = meetings.length > 0;
 }
 
-// click a meeting --> join straight away if we have a name, otherwise ask for one
 function pickMeeting(room) {
   $("room").value = room;
   if ($("name").value.trim()) {
@@ -343,15 +306,12 @@ function pickMeeting(room) {
   }
 }
 
-// ---- wiring
-
 $("room").value = params.get("room") ?? "";
 try {
   $("name").value = localStorage.getItem("rtpscope.name") ?? "";
 } catch {}
 $("strategy").value = strategy;
 $("strategy").onchange = () => (strategy = $("strategy").value);
-// experiment runs (scripts/run_eval.py): ?name=a&pattern=1&autojoin=1 joins without clicking
 if (params.has("name")) $("name").value = params.get("name");
 if (params.has("pattern")) $("pattern").checked = true;
 
@@ -363,7 +323,6 @@ $("join-form").addEventListener("submit", async (event) => {
   try {
     localStorage.setItem("rtpscope.name", name);
   } catch {}
-  // not event.submitter, it's null when a meeting row submits the form
   const button = $("join-form").querySelector("button[type=submit]");
   button.disabled = true;
   try {

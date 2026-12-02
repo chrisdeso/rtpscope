@@ -16,7 +16,6 @@
     </div>
   </header>
 
-  <!-- join: room + name, room comes from ?room= so the link can be shared -->
   <main id="lobby">
     <form id="join-form" class="card">
       <h1>Join a call</h1>
@@ -24,7 +23,6 @@
       <label>Room <input id="room" required maxlength="64" autocomplete="off" placeholder="lab"></label>
       <label>Name <input id="name" required maxlength="32" autocomplete="off" placeholder="your name"></label>
       <label class="check"><input id="pattern" type="checkbox"> Use a test pattern instead of the camera</label>
-      <!-- H1: how this browser adapts its outgoing video. also settable with ?strategy=S0..S3 -->
       <label>Adaptation strategy
         <select id="strategy">
           <option value="S0">S0 · fixed 720p (no adaptation)</option>
@@ -37,7 +35,6 @@
       <p id="join-error" class="error" hidden></p>
     </form>
 
-    <!-- active meetings: polled from /rooms while the lobby is open, click one to fill the room -->
     <section class="card meetings">
       <h2>Active meetings <span id="meeting-count" class="pill">0</span></h2>
       <ul id="meetings"></ul>
@@ -45,7 +42,6 @@
     </section>
   </main>
 
-  <!-- call: one tile per person -->
   <main id="call" hidden>
     <section id="grid"></section>
     <nav class="controls">
@@ -61,7 +57,6 @@
     <figure class="tile">
       <video autoplay playsinline></video>
       <figcaption><span class="dot"></span><span class="name"></span></figcaption>
-      <!-- H1: live rung + numbers for this connection, filled once a second -->
       <div class="hud" hidden></div>
     </figure>
   </template>

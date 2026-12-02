@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# demo.sh --> one command for a lan / hotspot demo: venv, https cert for this ip, local turn, call server
-# usage: deploy/demo.sh [lan-ip]      ctrl-c stops the server and coturn
-# re-run it after switching networks; the cert is remade when the ip changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# default --> the address this machine uses to reach the internet, i.e. its lan ip
 IP="${1:-$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')}"
 PORT="${PORT:-8087}"
 [[ -n "$IP" ]] || { echo "no lan ip found, are you on the hotspot? pass it: deploy/demo.sh <lan-ip>" >&2; exit 1; }
-# check before touching coturn, a second copy would swap the turn secret under the running server
 if ss -Hltn "sport = :$PORT" | grep -q .; then
   echo "port $PORT is already in use (another demo.sh / call server running?), stop it or set PORT=..." >&2
   exit 1
@@ -21,7 +16,6 @@ if [[ ! -x .venv/bin/python ]]; then
   .venv/bin/pip install -q -e '.[dev]'
 fi
 
-# browsers only allow the camera on https (or localhost), so phones need a cert for this ip
 if ! openssl x509 -in certs/cert.pem -noout -checkip "$IP" 2>/dev/null | grep -q "does match" \
   || ! openssl x509 -in certs/cert.pem -noout -checkend 86400 >/dev/null 2>&1; then
   echo "making a self-signed cert for $IP"
@@ -29,7 +23,6 @@ if ! openssl x509 -in certs/cert.pem -noout -checkip "$IP" 2>/dev/null | grep -q
     -addext "subjectAltName=IP:$IP,DNS:localhost" -keyout certs/key.pem -out certs/cert.pem 2>/dev/null
 fi
 
-# local turn so phones still connect when the hotspot blocks client-to-client traffic
 export TURN_SECRET="${TURN_SECRET:-$(openssl rand -hex 16)}"
 deploy/dev-turn.sh "$IP" >/dev/null
 trap 'docker stop rtpscope-turn >/dev/null 2>&1 || true' EXIT

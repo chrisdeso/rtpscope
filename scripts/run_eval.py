@@ -31,23 +31,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8099
 
-# (start second, tc arguments or None for a clean network, label).
-# faults start at 45 s: chrome ramps its sent height 180 -> 720 over the first ~27 s, so a 30 s
-# start caught the tail of that ramp and mixed it up with the reaction to the fault
 PROFILES = {
-    # bandwidth collapse then recovery --> the main S0/S1/S2 comparison
     "bw": [
         (0, None, "clean"),
         (45, "tbf rate 500kbit burst 32kbit latency 400ms", "500kbit"),
         (75, None, "clean"),
     ],
-    # delay ramps up with plenty of bandwidth --> where S3 should differ from S2
     "delay": [(0, None, "clean")]
     + [(45 + 5 * i, f"netem delay {40 * (i + 1)}ms", f"delay{40 * (i + 1)}") for i in range(6)]
     + [(75, None, "clean")],
-    # random packet loss
     "loss": [(0, None, "clean"), (45, "netem loss 8%", "loss8"), (75, None, "clean")],
-    # jitter: 40 ms +- 30 ms per packet (so packets also arrive out of order), plenty of bandwidth
     "jitter": [(0, None, "clean"), (45, "netem delay 40ms 30ms", "jitter30"), (75, None, "clean")],
 }
 
@@ -85,11 +78,10 @@ def wait_for_server(proc):
 
 
 def start_receiver(out, room, seconds):
-    """caleb's python receiver as the second peer: own jitter buffer + a/v sync, and it reads the
-    pattern's barcode (end-to-end delay) and flash vs beep (measured a/v offset) into rx.csv"""
     cmd = [sys.executable, "-m", "rtpscope.receiver", "--server", f"http://127.0.0.1:{PORT}",
            "--room", room, "--name", "rx", "--no-video", "--no-audio",
            "--csv", str(out / "rx.csv"), "--duration", str(seconds + 10)]  # fmt: skip
+
     return subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -104,7 +96,6 @@ def run_one(strategy, profile, seconds, out, rx=False):
     browsers, profiles = [], []
     try:
         wait_for_server(server)
-        # --rx: browser "a" sends to the python receiver instead of to a second browser
         for name in ("a",) if rx else ("a", "b"):
             profile_dir = tempfile.mkdtemp(prefix="rtpscope-chrome-")
             profiles.append(profile_dir)
@@ -124,7 +115,6 @@ def run_one(strategy, profile, seconds, out, rx=False):
             browsers.append(start_receiver(out, strategy, seconds))
             time.sleep(2)
 
-        # fault schedule, clock starts once both browsers are in
         t0 = time.time()
         with (out / "faults.csv").open("w") as log:
             log.write("wall,second,label,tc\n")
@@ -158,24 +148,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=fmt)
     parser.add_argument("strategy", choices=["S0", "S1", "S2", "S3", "all"])
     parser.add_argument("--profile", choices=sorted(PROFILES), default="bw")
-    # 45 s warm-up (chrome ramps up from a low start bitrate), 30 s fault, 50 s to recover
     parser.add_argument("--seconds", type=int, default=125)
     parser.add_argument("--out", default=None, help="default runs/<profile>-<time>")
-    # second peer = the python receiver, which measures e2e delay + a/v sync into rx.csv
     parser.add_argument("--rx", action="store_true", help="browser a --> python receiver")
     args = parser.parse_args()
 
-    # step 1: get into our own network namespace so tc needs no sudo
     if os.environ.get("RTPSCOPE_NETNS") != "1":
-        env = {**os.environ, "RTPSCOPE_NETNS": "1"}
+        env_dict = {**os.environ, "RTPSCOPE_NETNS": "1"}
         cmd = ["unshare", "-rn", sys.executable, *sys.argv]
-        sys.exit(subprocess.call(cmd, env=env))
+        sys.exit(subprocess.call(cmd, env=env_dict))
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
-    # aiortc (the python receiver) ignores loopback addresses, so give it one more local address.
-    # traffic to it still goes over lo, so the tc rules apply
     dummy = "ip link add rx0 type dummy && ip addr add 10.99.0.1/24 dev rx0 && ip link set rx0 up"
     subprocess.run(dummy, shell=True, check=False, stderr=subprocess.DEVNULL)
-    # kill / ctrl-c --> still run the cleanup (close browsers, server)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 
     base = Path(args.out or ROOT / "runs" / f"{args.profile}-{time.strftime('%m%d-%H%M')}")

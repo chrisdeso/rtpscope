@@ -1,24 +1,15 @@
-// pattern.js --> the measured-run markers on the test pattern, read by the python receiver.
-// ported from Caleb Webster's python-receiver branch (call.js there), split out so it can be tested.
-//
-// every frame: a barcode of Date.now() across the top, and a square that flashes white for the
-// first 100 ms of each second. audio: a 1 kHz beep for the first 100 ms of each second.
-// the python receiver (src/rtpscope/receiver) reads them: barcode --> end to end delay,
-// flash vs beep --> measured a/v sync. layout + numbers must match receiver/pattern.py
-
 export const PATTERN = {
   guard: [1, 0],
-  dataBits: 42, // ms since epoch
+  dataBits: 42,
   crcBits: 8,
   barcodeY: [0, 0.06],
-  flashBox: [0.86, 0.1, 0.98, 0.3], // x0, y0, x1, y1
+  flashBox: [0.86, 0.1, 0.98, 0.3],
   flashMs: 100,
   beepHz: 1000,
   beepMs: 100,
 };
 PATTERN.cells = PATTERN.guard.length + PATTERN.dataBits + PATTERN.crcBits;
 
-// crc-8, poly 0x07, over bits msb first
 export function crc8(bits) {
   let crc = 0;
   for (const bit of bits) {
@@ -30,7 +21,6 @@ export function crc8(bits) {
 }
 
 export function barcodeBits(ms) {
-  // 42 bits doesn't fit in a 32 bit int --> divide instead of shifting
   const data = [];
   for (let i = PATTERN.dataBits - 1; i >= 0; i--) data.push(Math.floor(ms / 2 ** i) % 2);
   const crc = crc8(data);
@@ -39,7 +29,6 @@ export function barcodeBits(ms) {
   return [...PATTERN.guard, ...data, ...check];
 }
 
-// barcode strip + flash square for sender clock `ms`, drawn over whatever is on the canvas
 export function drawMarkers(ctx, w, h, ms) {
   const [by0, by1] = PATTERN.barcodeY.map((y) => Math.round(y * h));
   barcodeBits(ms).forEach((bit, i) => {
@@ -53,7 +42,6 @@ export function drawMarkers(ctx, w, h, ms) {
   ctx.fillRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
 }
 
-// one beep at audio time `at`: open the gain for beepMs, with 2 ms ramps so it doesn't click
 function beep(gain, at) {
   const seconds = PATTERN.beepMs / 1000;
   gain.setValueAtTime(0, at);
@@ -62,15 +50,9 @@ function beep(gain, at) {
   gain.linearRampToValueAtTime(0, at + seconds);
 }
 
-// pattern audio track: beeps on each Date.now() second (same clock as the flash) + the mic if any.
-// the audio clock and Date.now() aren't linked, so line them up again every time we schedule.
-// adds the track to `stream`, returns a stop function
 export async function patternAudio(stream) {
-  // made before awaiting the mic prompt --> still inside the join click, so it's allowed to start
   const ctx = new AudioContext({ sampleRate: 48000 });
   const out = ctx.createMediaStreamDestination();
-  // one oscillator that never stops, gated by a gain. a destination with nothing playing into it
-  // stops producing audio at all, and the track would come out ~half as long as real time
   const osc = new OscillatorNode(ctx, { frequency: PATTERN.beepHz });
   const gate = new GainNode(ctx, { gain: 0 });
   osc.connect(gate).connect(out);
@@ -79,7 +61,6 @@ export async function patternAudio(stream) {
   const schedule = () => {
     const wall = Date.now();
     const audioNow = ctx.currentTime;
-    // skip seconds we've already missed (tab was in the background)
     if (next < wall) next = Math.ceil(wall / 1000) * 1000;
     for (; next < wall + 500; next += 1000) beep(gate.gain, audioNow + (next - wall) / 1000);
   };
