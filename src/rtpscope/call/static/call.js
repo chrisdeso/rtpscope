@@ -1,5 +1,5 @@
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
-import { hudText } from "./hud.js";
+import { renderHud } from "./hud.js";
 import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
 
@@ -48,14 +48,14 @@ function startPattern(label) {
 
 async function getMedia(usePattern, name) {
   if (!window.isSecureContext) {
-    toast("camera needs https or localhost, using a test pattern");
+    toast("The camera needs HTTPS or localhost, so you get a test pattern");
     usePattern = true;
   }
   if (!usePattern) {
     try {
       return { stream: await navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: true }), pattern: false };
     } catch (err) {
-      toast(`camera unavailable (${err.name}), using a test pattern`);
+      toast(`Camera unavailable (${err.name}), so you get a test pattern`);
     }
   }
   const stream = startPattern(name);
@@ -75,14 +75,14 @@ function send(message) {
 async function join(room, name, usePattern) {
   const media = await getMedia(usePattern, name);
   localStream = media.stream;
-  localTile = addTile(`${name} (you)`, localStream, { local: true, pattern: media.pattern });
+  localTile = addTile(`${name} (you)`, localStream, { local: true, pattern: media.pattern, initial: name });
   const micOn = media.pattern || MIC_ON;
   localStream.getAudioTracks().forEach((t) => (t.enabled = micOn));
-  $("mic").classList.toggle("off", !micOn);
+  setPressed("mic", micOn);
   const camOn = media.pattern || CAM_ON;
   localStream.getVideoTracks().forEach((t) => (t.enabled = camOn));
-  $("cam").classList.toggle("off", !camOn);
-  if (!micOn || !camOn) toast("you join with mic and camera off, press Mic or Cam to turn them on");
+  setPressed("cam", camOn);
+  if (!micOn || !camOn) toast("You're in with mic and camera off. Press M or V to turn them on.");
 
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);
@@ -94,8 +94,8 @@ async function join(room, name, usePattern) {
   };
   ws.onclose = () => {
     setConn("closed");
-    toast("lost connection to the server");
     leave();
+    showJoinError("Lost the connection to the server. Join again when you're ready.");
   };
 }
 
@@ -148,9 +148,10 @@ function connect(id, name) {
   const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: RELAY_ONLY ? "relay" : "all" });
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
 
-  const tile = addTile(name, null);
+  const tile = addTile(name, null, { initial: name });
   const peer = { name, pc, tile, stopAdapter: null };
   peers.set(id, peer);
+  updateWaiting();
 
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) send({ type: "signal", to: id, data: { candidate } });
@@ -160,11 +161,13 @@ function connect(id, name) {
   };
   pc.onconnectionstatechange = () => {
     tile.querySelector(".dot").className = `dot ${pc.connectionState}`;
+    tile.classList.toggle("failed", pc.connectionState === "failed");
+    tile.querySelector(".avatar .state").textContent = CONN_TEXT[pc.connectionState] ?? "Connecting…";
     if (pc.connectionState === "connected" && !peer.stopAdapter) {
       const probe = makeProbe(tile.querySelector("video"));
       peer.stopAdapter = startAdapter(pc, { strategy, probe, onTick: (row) => onStats(id, tile, row) });
     }
-    if (pc.connectionState === "failed") toast(`couldn't reach ${name} (might need TURN)`);
+    if (pc.connectionState === "failed") toast(`Couldn't reach ${name}. The network might need TURN.`);
   };
   return peer;
 }
@@ -176,6 +179,7 @@ function hangup(id) {
   peer.pc.close();
   peer.tile.remove();
   peers.delete(id);
+  updateWaiting();
 }
 
 function leave() {
@@ -191,14 +195,70 @@ function leave() {
   stopPattern = null;
   localTile?.remove();
   localTile = null;
+  $("grid").replaceChildren();
   inbox = Promise.resolve();
   setConn("");
+  clearInterval(clockTimer);
   $("call").hidden = true;
   $("lobby").hidden = false;
   $("room-pill").hidden = true;
-  $("mic").classList.remove("off");
-  $("cam").classList.remove("off");
+  $("clock").hidden = true;
+  if ($("shortcuts").open) $("shortcuts").close();
+  setPressed("mic", true);
+  setPressed("cam", true);
+  document.title = "rtpscope call";
+  setBusy(false);
   refreshMeetings();
+}
+
+const CONN_TEXT = { new: "Connecting…", connecting: "Connecting…", failed: "Couldn't connect", disconnected: "Reconnecting…" };
+
+function setPressed(id, on) {
+  $(id).classList.toggle("off", !on);
+  $(id).setAttribute("aria-pressed", String(on));
+  if (!localTile) return;
+  if (id === "mic") localTile.classList.toggle("mic-off", !on);
+  if (id === "cam") localTile.classList.toggle("live-video", on);
+}
+
+function updateWaiting() {
+  const waiting = $("grid").querySelector(".waiting");
+  if (peers.size || $("call").hidden) return waiting?.remove();
+  if (waiting) return;
+  const node = $("waiting-template").content.firstElementChild.cloneNode(true);
+  node.querySelector(".invite").onclick = copyLink;
+  $("grid").append(node);
+}
+
+function layout() {
+  const grid = $("grid");
+  const n = grid.querySelectorAll(":scope > .tile").length;
+  if (!n) return;
+  const cs = getComputedStyle(grid);
+  const gap = parseFloat(cs.columnGap) || 0;
+  const W = grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = grid.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let best = 0;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    best = Math.max(best, Math.min((W - gap * (cols - 1)) / cols, (((H - gap * (rows - 1)) / rows) * 16) / 9));
+  }
+  grid.style.setProperty("--tile-w", `${Math.floor(Math.max(best, 140))}px`);
+}
+
+let clockTimer = null;
+function startClock() {
+  const t0 = Date.now();
+  const tick = () => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const hh = Math.floor(s / 3600);
+    const mmss = `${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    $("clock").textContent = hh ? `${hh}:${mmss}` : mmss;
+  };
+  tick();
+  clearInterval(clockTimer);
+  clockTimer = setInterval(tick, 1000);
+  $("clock").hidden = false;
 }
 
 let showStats = true;
@@ -206,22 +266,26 @@ let showStats = true;
 function onStats(id, tile, row) {
   const hud = tile.querySelector(".hud");
   hud.hidden = !showStats;
-  hud.textContent = hudText(row);
+  renderHud(hud, row);
   send({ type: "stats", peer: id, row });
 }
 
-function addTile(name, stream, { local = false, pattern = false } = {}) {
+function addTile(name, stream, { local = false, pattern = false, initial = name } = {}) {
   const tile = $("tile-template").content.firstElementChild.cloneNode(true);
   const video = tile.querySelector("video");
   tile.querySelector(".name").textContent = name;
+  tile.querySelector(".initial").textContent = [...initial.trim()][0]?.toUpperCase() ?? "?";
   tile.classList.toggle("local", local);
   tile.classList.toggle("pattern", pattern);
   if (local) {
     video.muted = true;
     tile.querySelector(".dot").className = "dot connected";
+  } else {
+    video.addEventListener("playing", () => tile.classList.add("live-video"));
   }
   if (stream) video.srcObject = stream;
-  $("grid").append(tile);
+  const waiting = $("grid").querySelector(".waiting");
+  $("grid").insertBefore(tile, waiting);
   return tile;
 }
 
@@ -230,13 +294,28 @@ function showCall(room) {
   history.replaceState(null, "", query);
   $("lobby").hidden = true;
   $("call").hidden = false;
-  $("room-pill").textContent = `room ${room}${RELAY_ONLY ? " · relay only" : ""}`;
+  $("room-pill").textContent = `${room}${RELAY_ONLY ? " · relay only" : ""}`;
+  $("room-pill").title = `room ${room}`;
   $("room-pill").hidden = false;
+  document.title = `${room} · rtpscope call`;
+  setBusy(false);
+  startClock();
+  updateWaiting();
+  layout();
 }
+
+const CONN_LABEL = { connecting: "connecting", open: "connected", closed: "disconnected" };
 
 function setConn(state) {
   $("conn").className = `dot ${state}`;
   $("conn").title = `server: ${state || "offline"}`;
+  $("conn-label").textContent = CONN_LABEL[state] ?? "offline";
+  $("conn").parentElement.hidden = !state;
+}
+
+function setBusy(busy) {
+  $("join-form").setAttribute("aria-busy", String(busy));
+  $("join-form").querySelector(".label").textContent = busy ? "Joining…" : "Join call";
 }
 
 function showJoinError(reason) {
@@ -254,11 +333,34 @@ function toast(text) {
 
 function toggle(kind, button) {
   const tracks = localStream?.getTracks().filter((t) => t.kind === kind) ?? [];
-  if (!tracks.length) return toast(`no ${kind === "audio" ? "mic" : "camera"}`);
+  if (!tracks.length) return toast(`No ${kind === "audio" ? "mic" : "camera"} found`);
   const enabled = !tracks[0].enabled;
   tracks.forEach((t) => (t.enabled = enabled));
-  button.classList.toggle("off", !enabled);
+  setPressed(button.id, enabled);
 }
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    toast("Invite link copied");
+  } catch {
+    toast(location.href);
+  }
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem("rtpscope.theme", theme);
+  } catch {}
+}
+
+function currentTheme() {
+  return document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+
+const ROOM_WORDS = ["amber", "brisk", "calm", "clear", "quiet", "lucid", "steady", "swift", "otter", "heron", "maple", "cedar", "delta", "orbit", "prism", "tide"];
+const pick = () => ROOM_WORDS[Math.floor(Math.random() * ROOM_WORDS.length)];
 
 const MEETINGS_INTERVAL_MS = 3000;
 
@@ -312,8 +414,21 @@ function pickMeeting(room) {
     $("join-form").requestSubmit();
   } else {
     $("name").focus();
-    toast(`enter your name to join ${room}`);
+    toast(`Enter your name to join ${room}`);
   }
+}
+
+function onKey(event) {
+  const t = event.target;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (t.closest?.("input, select, textarea, [contenteditable]")) return;
+  const key = event.key.toLowerCase();
+  if (key === "t") return setTheme(currentTheme() === "dark" ? "light" : "dark");
+  if ($("call").hidden) return;
+  const target = { m: "mic", v: "cam", s: "stats", c: "copy", l: "leave", "?": "help" }[key];
+  if (!target) return;
+  event.preventDefault();
+  $(target).click();
 }
 
 $("room").value = params.get("room") ?? "";
@@ -324,6 +439,16 @@ $("strategy").value = strategy;
 $("strategy").onchange = () => (strategy = $("strategy").value);
 if (params.has("name")) $("name").value = params.get("name");
 if (params.has("pattern")) $("pattern").checked = true;
+if (!$("room").value) $("room").placeholder = `${pick()}-${pick()}`;
+$("room-random").onclick = () => {
+  $("room").value = `${pick()}-${pick()}-${Math.floor(Math.random() * 90 + 10)}`;
+  $("name").value ? $("join-form").querySelector("button[type=submit]").focus() : $("name").focus();
+};
+$("theme").onclick = () => setTheme(currentTheme() === "dark" ? "light" : "dark");
+$("help").onclick = () => ($("shortcuts").open ? $("shortcuts").close() : $("shortcuts").showModal());
+document.addEventListener("keydown", onKey);
+new ResizeObserver(layout).observe($("grid"));
+new MutationObserver(layout).observe($("grid"), { childList: true });
 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -335,10 +460,11 @@ $("join-form").addEventListener("submit", async (event) => {
   } catch {}
   const button = $("join-form").querySelector("button[type=submit]");
   button.disabled = true;
+  setBusy(true);
   try {
     await join(room, name, $("pattern").checked);
   } catch (err) {
-    showJoinError(`could not join: ${err.message ?? err}`);
+    showJoinError(`Could not join: ${err.message ?? err}`);
     leave();
   } finally {
     button.disabled = false;
@@ -348,18 +474,12 @@ $("join-form").addEventListener("submit", async (event) => {
 $("stats").onclick = (e) => {
   showStats = !showStats;
   e.currentTarget.classList.toggle("off", !showStats);
+  e.currentTarget.setAttribute("aria-pressed", String(showStats));
   for (const hud of document.querySelectorAll(".tile .hud")) hud.hidden = !showStats || !hud.textContent;
 };
 $("mic").onclick = (e) => toggle("audio", e.currentTarget);
 $("cam").onclick = (e) => toggle("video", e.currentTarget);
-$("copy").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    toast("invite link copied");
-  } catch {
-    toast(location.href);
-  }
-};
+$("copy").onclick = copyLink;
 $("leave").onclick = () => leave();
 window.addEventListener("beforeunload", () => leave());
 

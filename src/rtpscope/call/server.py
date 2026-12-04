@@ -28,6 +28,7 @@ STATS_FIELDS = [
     "recvBitrate", "recvFps", "recvHeight", "framesDropped", "freezeCount",
     "jitterMs", "jitterBufferMs", "latencyMs", "psnr",
     "audioJitterMs", "audioLossPct", "audioConcealedPct", "avSyncMs",
+    "recvLossPct", "dropped", "freezes", "decodeFps",
 ]  # fmt: skip
 
 

@@ -2,66 +2,159 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
   <title>rtpscope call</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%233fb950' stroke-width='2'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%233fb950'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%2322a06b' stroke-width='2'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%2322a06b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/stats.css">
+  <script>
+    try {
+      const t = localStorage.getItem("rtpscope.theme");
+      if (t) document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="logo"></span>rtpscope <span class="muted">call</span></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 5 2.2M5 11a7 7 0 0 0 11.4 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+    <symbol id="i-cam-off" viewBox="0 0 24 24"><path d="M10 6h3.5A2.5 2.5 0 0 1 16 8.5V12M16 15.5a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6M16 10.5l5-3v9l-2-1.2M3 3l18 18"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
+    <symbol id="i-leave" viewBox="0 0 24 24"><path d="M4.5 13.5c4.5-4 10.5-4 15 0l-1.8 2.3-3.2-1.2v-2.4a10 10 0 0 0-5 0v2.4l-3.2 1.2z"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r=".8" fill="currentColor"/><circle cx="15" cy="15" r=".8" fill="currentColor"/><circle cx="15" cy="9" r=".8" fill="currentColor"/><circle cx="9" cy="15" r=".8" fill="currentColor"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="rtpscope home"><span class="logo" aria-hidden="true"></span>rtpscope</a>
     <div class="status">
       <span id="room-pill" class="pill" hidden></span>
-      <span id="conn" class="dot" title="server: offline"></span>
+      <span id="clock" class="pill mono" hidden aria-label="call length"></span>
+      <span class="conn" hidden><span id="conn" class="dot" title="server: offline"></span><span id="conn-label" class="conn-label">offline</span></span>
+      <button id="theme" class="icon ghost" type="button" aria-label="Switch light or dark theme" title="Theme (T)"><svg><use href="#i-theme"/></svg></button>
     </div>
   </header>
 
   <main id="lobby">
-    <form id="join-form" class="card">
-      <h1>Join a call</h1>
-      <p class="muted">Anyone who opens the same room joins the same call (up to 10). Your mic and camera start off.</p>
-      <label>Room <input id="room" required maxlength="64" autocomplete="off" placeholder="lab"></label>
-      <label>Name <input id="name" required maxlength="32" autocomplete="off" placeholder="your name"></label>
-      <label class="check"><input id="pattern" type="checkbox"> Use a test pattern instead of the camera</label>
-      <label>Adaptation strategy
-        <select id="strategy">
-          <option value="S0">S0 · fixed 720p (no adaptation)</option>
-          <option value="S1">S1 · browser built-in</option>
-          <option value="S2" selected>S2 · our ladder, bandwidth only</option>
-          <option value="S3">S3 · our ladder, bandwidth + delay</option>
-        </select>
-      </label>
-      <button type="submit" class="primary">Join</button>
-      <p id="join-error" class="error" hidden></p>
+    <section class="intro">
+      <h1>Calls that tell you <em>why</em> they stutter.</h1>
+      <p class="muted">A small mesh video call that watches its own wire and pixels, so a bad call comes with a cause.</p>
+    </section>
+
+    <form id="join-form" class="card join" autocomplete="off">
+      <h2>Join a call</h2>
+      <p class="muted small">Anyone who opens the same room joins the same call, up to 10 people. Your mic and camera start off.</p>
+      <div class="field">
+        <label for="room">Room</label>
+        <div class="input-row">
+          <input id="room" required maxlength="64" placeholder="lab" spellcheck="false">
+          <button id="room-random" class="icon ghost" type="button" aria-label="Pick a random room name" title="Random room"><svg><use href="#i-dice"/></svg></button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="name">Your name</label>
+        <input id="name" required maxlength="32" placeholder="Ada" spellcheck="false">
+      </div>
+      <label class="check"><input id="pattern" type="checkbox"><span>Send a test pattern instead of my camera</span></label>
+      <details class="advanced">
+        <summary>Experiment settings</summary>
+        <div class="field">
+          <label for="strategy">Adaptation strategy</label>
+          <select id="strategy">
+            <option value="S0">S0 · fixed 720p (no adaptation)</option>
+            <option value="S1">S1 · browser built-in</option>
+            <option value="S2" selected>S2 · our ladder, bandwidth only</option>
+            <option value="S3">S3 · our ladder, bandwidth + delay</option>
+          </select>
+        </div>
+      </details>
+      <button type="submit" class="primary wide"><span class="label">Join call</span><span class="spinner" aria-hidden="true"></span></button>
+      <p id="join-error" class="error" role="alert" hidden></p>
     </form>
 
-    <section class="card meetings">
-      <h2>Active meetings <span id="meeting-count" class="pill">0</span></h2>
+    <section class="card meetings" aria-labelledby="meetings-title">
+      <h2 id="meetings-title">Active meetings <span id="meeting-count" class="pill mono">0</span></h2>
       <ul id="meetings"></ul>
-      <p id="no-meetings" class="muted">No one's in a call right now. Start one on the left.</p>
+      <div id="no-meetings" class="empty">
+        <svg aria-hidden="true"><use href="#i-users"/></svg>
+        <p>No one's in a call right now.<br><span class="muted">Pick a room name and you'll be the first.</span></p>
+      </div>
     </section>
   </main>
 
   <main id="call" hidden>
-    <section id="grid"></section>
-    <nav class="controls">
-      <button id="mic" title="mute / unmute">Mic</button>
-      <button id="cam" title="camera on / off">Cam</button>
-      <button id="stats" title="show / hide the live numbers on each tile">Stats</button>
-      <button id="copy" title="copy invite link">Copy link</button>
-      <button id="leave" class="danger">Leave</button>
+    <div class="stage">
+      <section id="grid" aria-label="Participants"></section>
+      <aside id="stats-panel" aria-label="Call stats" hidden></aside>
+    </div>
+    <nav class="controls" aria-label="Call controls">
+      <button id="mic" class="ctl" type="button" aria-pressed="true" aria-keyshortcuts="M" title="Mute / unmute (M)">
+        <svg class="on"><use href="#i-mic"/></svg><svg class="offi"><use href="#i-mic-off"/></svg><span class="ctl-label">Mic</span><kbd>M</kbd>
+      </button>
+      <button id="cam" class="ctl" type="button" aria-pressed="true" aria-keyshortcuts="V" title="Camera on / off (V)">
+        <svg class="on"><use href="#i-cam"/></svg><svg class="offi"><use href="#i-cam-off"/></svg><span class="ctl-label">Camera</span><kbd>V</kbd>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="stats" class="ctl" type="button" aria-pressed="true" aria-keyshortcuts="S" title="Show / hide the live numbers (S)">
+        <svg><use href="#i-stats"/></svg><span class="ctl-label">Stats</span><kbd>S</kbd>
+      </button>
+      <button id="copy" class="ctl" type="button" aria-keyshortcuts="C" title="Copy invite link (C)">
+        <svg><use href="#i-link"/></svg><span class="ctl-label">Invite</span><kbd>C</kbd>
+      </button>
+      <button id="help" class="ctl hide-sm" type="button" aria-keyshortcuts="?" title="Keyboard shortcuts (?)">
+        <svg><use href="#i-keys"/></svg><span class="ctl-label">Keys</span><kbd>?</kbd>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="leave" class="ctl danger" type="button" aria-keyshortcuts="L" title="Leave the call (L)">
+        <svg><use href="#i-leave"/></svg><span class="ctl-label">Leave</span><kbd>L</kbd>
+      </button>
     </nav>
   </main>
 
   <template id="tile-template">
     <figure class="tile">
       <video autoplay playsinline></video>
-      <figcaption><span class="dot"></span><span class="name"></span></figcaption>
+      <div class="avatar" aria-hidden="true"><span class="initial"></span><span class="state">Connecting…</span></div>
+      <figcaption><span class="dot"></span><span class="name"></span><svg class="muted-icon" aria-label="muted"><use href="#i-mic-off"/></svg></figcaption>
       <div class="hud" hidden></div>
     </figure>
   </template>
 
-  <div id="toast" hidden></div>
+  <template id="waiting-template">
+    <div class="tile waiting">
+      <div class="waiting-body">
+        <span class="pulse" aria-hidden="true"></span>
+        <p><strong>Waiting for others</strong><br><span class="muted">Share the link and they'll land right here.</span></p>
+        <button class="primary invite" type="button"><svg><use href="#i-link"/></svg>Copy invite link</button>
+      </div>
+    </div>
+  </template>
+
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+    <dl>
+      <dt><kbd>M</kbd></dt><dd>Mute or unmute</dd>
+      <dt><kbd>V</kbd></dt><dd>Camera on or off</dd>
+      <dt><kbd>S</kbd></dt><dd>Show or hide stats</dd>
+      <dt><kbd>C</kbd></dt><dd>Copy invite link</dd>
+      <dt><kbd>T</kbd></dt><dd>Light or dark theme</dd>
+      <dt><kbd>L</kbd></dt><dd>Leave the call</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <form method="dialog"><button class="wide">Done</button></form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/static/call.js"></script>
 </body>
 </html>

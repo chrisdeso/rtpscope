@@ -52,7 +52,10 @@ export function readStats(report, prev = null) {
     recvFps: inb?.framesPerSecond ?? null,
     recvHeight: inb?.frameHeight ?? null,
     framesDropped: inb?.framesDropped ?? null,
+    framesDecoded: inb?.framesDecoded ?? null,
     freezeCount: inb?.freezeCount ?? null,
+    videoLost: inb?.packetsLost ?? null,
+    videoPackets: inb?.packetsReceived ?? null,
     jitterMs: inb?.jitter != null ? inb.jitter * 1000 : null,
     jbDelay: inb?.jitterBufferDelay ?? null,
     jbCount: inb?.jitterBufferEmittedCount ?? null,
@@ -70,6 +73,13 @@ export function readStats(report, prev = null) {
   const lost = delta("audioLost");
   const got = delta("audioPackets");
   s.audioLossPct = lost != null && got != null && lost + got > 0 ? (100 * lost) / (lost + got) : null;
+  const vLost = delta("videoLost") != null ? Math.max(delta("videoLost"), 0) : null;
+  const vGot = delta("videoPackets");
+  s.recvLossPct = vLost != null && vGot != null && vLost + vGot > 0 ? (100 * vLost) / (vLost + vGot) : null;
+  s.dropped = delta("framesDropped");
+  s.freezes = delta("freezeCount");
+  const decoded = delta("framesDecoded");
+  s.decodeFps = decoded != null && dt > 0 ? decoded / dt : null;
   const concealed = delta("audioConcealed");
   const samples = delta("audioSamples");
   s.audioConcealedPct = concealed != null && samples > 0 ? (100 * concealed) / samples : null;

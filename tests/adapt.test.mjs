@@ -111,3 +111,17 @@ test("readStats: received audio loss / concealment per tick, a/v offset from pla
   assert.equal(second.audioJitterMs, 4);
   assert.equal(second.avSyncMs, 40);
 });
+
+test("readStats: per-tick video loss, dropped frames, freezes and decode fps", () => {
+  const report = (t, lost, got, dropped, freezes, decoded) => [
+    { id: "iv", type: "inbound-rtp", kind: "video", timestamp: t, packetsLost: lost, packetsReceived: got,
+      framesDropped: dropped, freezeCount: freezes, framesDecoded: decoded },
+  ];
+  const first = readStats(report(1000, 0, 0, 0, 0, 0));
+  assert.equal(first.recvLossPct, null);
+  const second = readStats(report(2000, 6, 94, 2, 1, 25), first);
+  assert.equal(second.recvLossPct, 6);
+  assert.equal(second.dropped, 2);
+  assert.equal(second.freezes, 1);
+  assert.equal(second.decodeFps, 25);
+});
