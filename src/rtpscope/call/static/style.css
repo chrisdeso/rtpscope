@@ -309,8 +309,8 @@ form[aria-busy="true"] .spinner { display: inline-block; }
   flex-wrap: wrap;
   justify-content: center;
   align-content: center;
-  gap: var(--s3);
-  padding: var(--s4);
+  gap: var(--s5);
+  padding: var(--s6);
   overflow: auto;
 }
 
@@ -543,7 +543,7 @@ dialog dd { font-size: var(--fs-sm); }
   .ctl { padding: 0; width: 48px; }
   .ctl .ctl-label, .ctl kbd, .hide-sm, .sep { display: none; }
   .controls { gap: var(--s1); }
-  #grid { padding: var(--s2); gap: var(--s2); }
+  #grid { padding: var(--s5) var(--s4); gap: var(--s4); }
   .card { padding: var(--s4); }
   .intro p { font-size: var(--fs-md); }
 }

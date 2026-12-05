@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { curve, packetRates, spawnCount, travelMs } from "../src/rtpscope/call/static/packets.js";
+import { along, packetRates, route, spawnCount, travelMs } from "../src/rtpscope/call/static/packets.js";
 
 test("packetRates turns cumulative counters into per-second rates", () => {
   const prev = { t: 0, videoSent: 100, retxSent: 0, audioSent: 50, videoPackets: 200, audioPackets: 40, videoLost: 1 };
@@ -55,11 +55,33 @@ test("travelMs grows with rtt, wobbles with jitter and stays in bounds", () => {
   assert.equal(travelMs(5000, 0), 3200);
 });
 
-test("curve starts and ends on the tiles and bows to one side", () => {
-  const a = { x: 0, y: 0 };
-  const b = { x: 100, y: 0 };
-  assert.deepEqual(curve(a, b, 40, 0), a);
-  assert.deepEqual(curve(a, b, 40, 1), b);
-  assert.deepEqual(curve(a, b, 40, 0.5), { x: 50, y: 20 });
-  assert.equal(curve(a, b, -40, 0.5).y, -20);
+test("route sends your packets over the top and theirs back underneath, through the gutters", () => {
+  const me = { left: 0, right: 100, top: 50, bottom: 110, cy: 80 };
+  const them = { left: 124, right: 224, top: 50, bottom: 110, cy: 80 };
+  const lanes = { top: 36, bottom: 124, gutter: 9 };
+  assert.deepEqual(route(me, them, true, lanes), [
+    { x: 0, y: 80 },
+    { x: -9, y: 80 },
+    { x: -9, y: 36 },
+    { x: 115, y: 36 },
+    { x: 115, y: 80 },
+    { x: 124, y: 80 },
+  ]);
+  const back = route(me, them, false, lanes);
+  assert.deepEqual(back[0], { x: 224, y: 80 });
+  assert.equal(back[2].y, 124);
+  assert.deepEqual(back.at(-1), { x: 100, y: 80 });
+});
+
+test("along walks a path by distance, not by corner count", () => {
+  const path = [
+    { x: 0, y: 0 },
+    { x: 0, y: 10 },
+    { x: 30, y: 10 },
+  ];
+  assert.deepEqual(along(path, 0), { x: 0, y: 0 });
+  assert.deepEqual(along(path, 0.25), { x: 0, y: 10 });
+  assert.deepEqual(along(path, 0.5), { x: 10, y: 10 });
+  assert.deepEqual(along(path, 1), { x: 30, y: 10 });
+  assert.deepEqual(along(path, 2), { x: 30, y: 10 });
 });

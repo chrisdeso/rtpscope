@@ -1,9 +1,9 @@
 export const PER_DOT = { video: 4, audio: 5 };
 export const MAX_DOTS = 420;
 const BASE_MS = 900;
-const LOSS_DRIFT = 70;
-const CLEAR = 26;
-const SPREAD = 18;
+const LOSS_DRIFT = 26;
+const CHANNEL = 14;
+const SPREAD = 3;
 
 const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
@@ -47,21 +47,51 @@ export function travelMs(rttMs, jitterMs, rand = Math.random) {
   return Math.min(Math.max(base + wobble, 500), 3200);
 }
 
-export function curve(a, b, bend, t) {
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const cx = mx + (-dy / len) * bend;
-  const cy = my + (dx / len) * bend;
-  const u = 1 - t;
-  return { x: u * u * a.x + 2 * u * t * cx + t * t * b.x, y: u * u * a.y + 2 * u * t * cy + t * t * b.y };
+export function route(me, them, out, { top, bottom, gutter }) {
+  if (out) {
+    const a = me.left - gutter;
+    const b = them.left - gutter;
+    return [
+      { x: me.left, y: me.cy },
+      { x: a, y: me.cy },
+      { x: a, y: top },
+      { x: b, y: top },
+      { x: b, y: them.cy },
+      { x: them.left, y: them.cy },
+    ];
+  }
+  const a = them.right + gutter;
+  const b = me.right + gutter;
+  return [
+    { x: them.right, y: them.cy },
+    { x: a, y: them.cy },
+    { x: a, y: bottom },
+    { x: b, y: bottom },
+    { x: b, y: me.cy },
+    { x: me.right, y: me.cy },
+  ];
 }
 
-function center(el, origin) {
+export function along(points, t) {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  let left = Math.min(Math.max(t, 0), 1) * lengths.reduce((sum, l) => sum + l, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) {
+      const k = lengths[i] ? Math.min(left / lengths[i], 1) : 1;
+      const a = points[i];
+      const b = points[i + 1];
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+    }
+    left -= lengths[i];
+  }
+  return { ...points[0] };
+}
+
+function box(el, origin) {
   const r = el.getBoundingClientRect();
-  return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, h: r.height, w: r.width };
+  const left = r.left - origin.left;
+  const top = r.top - origin.top;
+  return { left, top, right: left + r.width, bottom: top + r.height, cy: top + r.height / 2 };
 }
 
 export function createFlow(canvas) {
@@ -132,30 +162,45 @@ export function createFlow(canvas) {
     const seconds = Math.min((now - last) / 1000, 0.1);
     last = now;
     const origin = canvas.getBoundingClientRect();
-    const me = center(local, origin);
+    const grid = local.parentElement;
+    const boxes = [...grid.querySelectorAll(":scope > .tile")].map((el) => box(el, origin));
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 12;
+    const bounds = {
+      top: Math.min(...boxes.map((b) => b.top)) - CHANNEL,
+      bottom: Math.max(...boxes.map((b) => b.bottom)) + CHANNEL,
+      gutter: gap / 2 - 3,
+    };
+    const me = box(local, origin);
+    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    ctx.lineWidth = 1;
+    ctx.lineJoin = "round";
     for (const lane of lanes.values()) {
       if (!lane.tile.isConnected) continue;
-      lane.at = center(lane.tile, origin);
+      const them = box(lane.tile, origin);
+      lane.paths = { out: route(me, them, true, bounds), in: route(me, them, false, bounds) };
+      for (const [dir, color] of [["out", "out"], ["in", "in"]]) {
+        ctx.globalAlpha = 0.14;
+        ctx.strokeStyle = colors[color];
+        ctx.beginPath();
+        lane.paths[dir].forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+      }
       spawn(lane, now, seconds);
     }
 
-    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     const keep = [];
     for (const d of dots) {
-      const them = d.lane.at;
-      if (!them || !d.lane.tile.isConnected) continue;
+      const path = d.lane.paths?.[d.s.out ? "out" : "in"];
+      if (!path || !d.lane.tile.isConnected) continue;
       const t = (now - d.born) / d.ms;
       if (t >= 1) continue;
-      const vertical = Math.abs(them.y - me.y) > Math.abs(them.x - me.x);
-      const side = vertical ? Math.max(me.w, them.w) : Math.max(me.h, them.h);
-      const reach = side + CLEAR * 2 + Math.hypot(them.x - me.x, them.y - me.y) * 0.12;
-      const [a, b] = d.s.out ? [me, them] : [them, me];
-      let p = curve(a, b, -(reach + d.spread), Math.min(t, d.dieAt));
-      let alpha = 0.85;
+      let p = along(path, Math.min(t, d.dieAt));
+      p = { x: p.x + d.spread, y: p.y + d.spread };
+      let alpha = 0.9;
       if (t > d.dieAt) {
         const fall = (t - d.dieAt) / (1 - d.dieAt);
-        p = { x: p.x, y: p.y + fall * LOSS_DRIFT };
-        alpha = 0.85 * (1 - fall);
+        p = { x: p.x, y: p.y + fall * LOSS_DRIFT * (d.s.out ? -1 : 1) };
+        alpha = 0.9 * (1 - fall);
       }
       ctx.globalAlpha = alpha;
       ctx.fillStyle = colors[d.s.color];
