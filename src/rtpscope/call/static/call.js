@@ -402,7 +402,11 @@ function setConn(state) {
   $("conn").parentElement.hidden = !state;
 }
 
+let joining = false;
+
 function setBusy(busy) {
+  joining = busy;
+  $("join-form").querySelector("button[type=submit]").disabled = busy;
   $("join-form").setAttribute("aria-busy", String(busy));
   $("join-form").querySelector(".label").textContent = busy ? "Joining..." : "Join call";
 }
@@ -541,22 +545,19 @@ new MutationObserver(layout).observe($("grid"), { childList: true });
 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (joining || ws) return;
   $("join-error").hidden = true;
   const room = $("room").value.trim();
   const name = $("name").value.trim();
   try {
     localStorage.setItem("rtpscope.name", name);
   } catch {}
-  const button = $("join-form").querySelector("button[type=submit]");
-  button.disabled = true;
   setBusy(true);
   try {
     await join(room, name, $("pattern").checked);
   } catch (err) {
     showJoinError(`Could not join: ${err.message ?? err}`);
     leave();
-  } finally {
-    button.disabled = false;
   }
 });
 
