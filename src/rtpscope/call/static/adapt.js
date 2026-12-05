@@ -74,7 +74,8 @@ export function readStats(report, prev = null) {
     remoteType: remoteCand?.candidateType ?? null,
     protocol: localCand?.protocol ?? null,
     relayProtocol: localCand?.relayProtocol ?? null,
-    pathPrivate: localCand || remoteCand ? [localCand, remoteCand].every((c) => !c || isPrivate(c.address ?? c.ip)) : null,
+    pathPrivate:
+      localCand || remoteCand ? [localCand, remoteCand].every((c) => !c || isPrivate(c.address ?? c.ip)) : null,
     pliSent: inb?.pliCount ?? null,
     pliReceived: out?.pliCount ?? null,
     nackReceived: out?.nackCount ?? null,

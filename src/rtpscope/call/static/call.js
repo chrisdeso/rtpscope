@@ -257,7 +257,12 @@ function showPath(button, peer) {
   const path = pathInfo(row);
   if (!path) return;
   const via = path.transport ? `Packets travel over ${path.transport.toUpperCase()}. ` : "";
-  explain(button, { title: path.title, body: path.body, source: "candidate-pair, local-candidate and remote-candidate candidateType" }, {
+  const entry = {
+    title: path.title,
+    body: path.body,
+    source: "candidate-pair, local-candidate and remote-candidate candidateType",
+  };
+  explain(button, entry, {
     hops: path.hops,
     extra: `${via}${securityLine(row)}`,
     now: `${row.localType ?? "?"} to ${row.remoteType ?? "?"}`,
@@ -402,7 +407,11 @@ function setConn(state) {
   $("conn").parentElement.hidden = !state;
 }
 
+let joining = false;
+
 function setBusy(busy) {
+  joining = busy;
+  $("join-form").querySelector("button[type=submit]").disabled = busy;
   $("join-form").setAttribute("aria-busy", String(busy));
   $("join-form").querySelector(".label").textContent = busy ? "Joining..." : "Join call";
 }
@@ -445,11 +454,53 @@ function setTheme(theme) {
 }
 
 function currentTheme() {
-  return document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  return document.documentElement.dataset.theme ?? (dark ? "dark" : "light");
 }
 
-const ROOM_WORDS = ["amber", "brisk", "calm", "clear", "quiet", "lucid", "steady", "swift", "otter", "heron", "maple", "cedar", "delta", "orbit", "prism", "tide"];
-const pick = () => ROOM_WORDS[Math.floor(Math.random() * ROOM_WORDS.length)];
+const ROOM_NAMES = [
+  "lovelace",
+  "babbage",
+  "turing",
+  "hopper",
+  "shannon",
+  "nyquist",
+  "vonneumann",
+  "dijkstra",
+  "knuth",
+  "hoare",
+  "wirth",
+  "backus",
+  "mccarthy",
+  "liskov",
+  "lamport",
+  "hamilton",
+  "allen",
+  "ritchie",
+  "thompson",
+  "kernighan",
+  "cerf",
+  "kahn",
+  "postel",
+  "metcalfe",
+  "jacobson",
+  "baran",
+  "perlman",
+  "schulzrinne",
+  "engelbart",
+  "sutherland",
+  "kay",
+  "goldberg",
+  "conway",
+  "borg",
+  "diffie",
+  "hellman",
+  "rivest",
+  "shamir",
+  "berners-lee",
+  "torvalds",
+];
+const pick = () => ROOM_NAMES[Math.floor(Math.random() * ROOM_NAMES.length)];
 
 const MEETINGS_INTERVAL_MS = 3000;
 
@@ -528,9 +579,9 @@ $("strategy").value = strategy;
 $("strategy").onchange = () => (strategy = $("strategy").value);
 if (params.has("name")) $("name").value = params.get("name");
 if (params.has("pattern")) $("pattern").checked = true;
-if (!$("room").value) $("room").placeholder = `${pick()}-${pick()}`;
+if (!$("room").value) $("room").placeholder = `${pick()}-${Math.floor(Math.random() * 90 + 10)}`;
 $("room-random").onclick = () => {
-  $("room").value = `${pick()}-${pick()}-${Math.floor(Math.random() * 90 + 10)}`;
+  $("room").value = `${pick()}-${Math.floor(Math.random() * 90 + 10)}`;
   $("name").value ? $("join-form").querySelector("button[type=submit]").focus() : $("name").focus();
 };
 $("theme").onclick = () => setTheme(currentTheme() === "dark" ? "light" : "dark");
@@ -541,22 +592,19 @@ new MutationObserver(layout).observe($("grid"), { childList: true });
 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (joining || ws) return;
   $("join-error").hidden = true;
   const room = $("room").value.trim();
   const name = $("name").value.trim();
   try {
     localStorage.setItem("rtpscope.name", name);
   } catch {}
-  const button = $("join-form").querySelector("button[type=submit]");
-  button.disabled = true;
   setBusy(true);
   try {
     await join(room, name, $("pattern").checked);
   } catch (err) {
     showJoinError(`Could not join: ${err.message ?? err}`);
     leave();
-  } finally {
-    button.disabled = false;
   }
 });
 
