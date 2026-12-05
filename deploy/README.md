@@ -3,9 +3,9 @@
 One small box runs everything: the call server (signaling only, media goes browser to browser), Caddy for HTTPS, and coturn for STUN/TURN so people on strict networks can still connect.
 
 ## 1. Server + DNS
-- Hetzner Cloud → smallest **cost-optimized x86** plan, **Ubuntu 24.04** (needs its Python 3.12), add your SSH key.
+- Hetzner Cloud > smallest **cost-optimized x86** plan, **Ubuntu 24.04** (needs its Python 3.12), add your SSH key.
 - Point a DNS **A** record (and **AAAA** if you want IPv6) at the server's IP, e.g. `call.example.com`. Check with `dig +short call.example.com` before going on. Caddy can't get a certificate until it resolves.
-  **No domain?** Skip DNS and use `DOMAIN=<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io` for `203.0.113.7`). It resolves to that IP with no setup and gets a real Let's Encrypt cert. `nip.io` works the same way.
+  No domain? Skip DNS and use `DOMAIN=<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io` for `203.0.113.7`). It resolves to that IP with no setup and gets a real Let's Encrypt cert. `nip.io` works the same way.
 - If you attach a **Hetzner Cloud Firewall**, open the same ports as the table below there too.
 
 ## 2. Install
@@ -30,13 +30,13 @@ deploy/dev-turn.sh                  # coturn in docker on this machine's LAN IP,
 sudo ufw allow from 192.168.1.0/24 to any port 3478
 sudo ufw allow from 192.168.1.0/24 to any port 49160:49260 proto udp
 ```
-Run the printed command (it needs the LAN cert, see the main README), then open `https://<lan-ip>:8087` on each device. Add `&relay=1` to check TURN is really used. Stop it with `docker stop rtpscope-turn`. Unlike `turnserver.conf`, this allows relaying to private addresses, so keep it on the LAN.
+Run the printed command (it needs the LAN cert, see the main README), then open `https://<lan-ip>:8087` on each device. Add `&relay=1` to check that TURN is used. Stop it with `docker stop rtpscope-turn`. Unlike `turnserver.conf`, this allows relaying to private addresses, so keep it on the LAN.
 
 ## Updating
 ```sh
 cd /opt/rtpscope && git pull && systemctl restart rtpscope-call
 ```
-Re-run `DOMAIN=… deploy/setup.sh` if anything in `deploy/` or the dependencies changed.
+Re-run `DOMAIN=... deploy/setup.sh` if anything in `deploy/` or the dependencies changed.
 
 ## Moving from sslip.io to a real domain
 Point the new domain's A record at the server, wait for `dig +short` to show the IP, then re-run with the new name:
@@ -59,7 +59,7 @@ journalctl -u caddy -f           # certs, proxy errors
 | 80 | tcp | Let's Encrypt challenge + redirect to https |
 | 443 | tcp/udp | https / http3 (Caddy) |
 | 3478 | udp/tcp | STUN + TURN (coturn) |
-| 49160–49260 | udp | TURN relay ports (match `turnserver.conf`) |
+| 49160-49260 | udp | TURN relay ports (match `turnserver.conf`) |
 
 The call server itself only listens on `127.0.0.1:8087` behind Caddy.
 

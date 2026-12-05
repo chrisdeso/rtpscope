@@ -1,0 +1,17 @@
+# Caddyfile --> https for the call page and its websocket (/ws). caddy gets and renews the
+# let's encrypt cert by itself once the DNS A record points here and ports 80 + 443 are open.
+# setup.sh swaps __DOMAIN__ (e.g. call.example.com, or 203-0-113-7.sslip.io) and installs this
+# as /etc/caddy/Caddyfile
+__DOMAIN__ {
+	encode gzip
+	# websocket upgrades are proxied as-is, nothing extra needed for /ws
+	reverse_proxy 127.0.0.1:8087
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	log {
+		output stderr
+	}
+}

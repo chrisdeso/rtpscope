@@ -1,0 +1,37 @@
+# rtpscope-call.service --> the call server (signaling + static page) on a hetzner vps
+# setup.sh swaps __APP_DIR__ / __APP_USER__ and installs this as /etc/systemd/system/rtpscope-call.service
+[Unit]
+Description=rtpscope call server (aiohttp signaling, behind caddy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+# STUN_URL / TURN_URL / TURN_SECRET (+ optional CALL_ARGS), written by setup.sh, mode 640
+EnvironmentFile=/etc/rtpscope/call.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=__APP_DIR__
+# localhost only: the world reaches it through caddy (https + websocket upgrade).
+# CALL_ARGS is empty by default; "--stats-dir /var/lib/rtpscope/stats" logs every call's 1-s stats
+ExecStart=__APP_DIR__/.venv/bin/python -m rtpscope.call.server --host 127.0.0.1 --port 8087 $CALL_ARGS
+Restart=on-failure
+RestartSec=2
+# /var/lib/rtpscope, owned by the service user, the only writable place
+StateDirectory=rtpscope
+
+# hardening: read-only system, no home dirs, no privilege gain
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# setup.sh --> one shot setup for a fresh ubuntu 24.04 vps (call server + caddy + coturn + firewall)
-# run as root from the repo clone in /opt/rtpscope:
-#   DOMAIN=call.example.com deploy/setup.sh
-# safe to re-run (after a git pull etc), it keeps the turn secret it made the first time.
-# SKIP_UFW=1 leaves the firewall alone (e.g. ssh isn't on 22, or you use the hetzner cloud firewall)
 set -euo pipefail
 
 : "${DOMAIN:?set DOMAIN, e.g. DOMAIN=call.example.com deploy/setup.sh}"
@@ -15,7 +10,6 @@ if [[ $EUID -ne 0 ]]; then
   echo "run as root (sudo)" >&2
   exit 1
 fi
-# the service runs as a throwaway user with ProtectHome, it can't read /root or /home
 if [[ $REPO_DIR == /root* || $REPO_DIR == /home* ]]; then
   echo "clone the repo somewhere like /opt/rtpscope, not $REPO_DIR" >&2
   exit 1
@@ -31,7 +25,6 @@ python3 -m venv "$REPO_DIR/.venv"
 
 echo "--> $ENV_FILE"
 mkdir -p "$(dirname "$ENV_FILE")"
-# urls follow DOMAIN every run (e.g. moving off sslip.io), only the secret is kept
 TURN_SECRET=""
 if [[ -f $ENV_FILE ]]; then
   TURN_SECRET="$(grep '^TURN_SECRET=' "$ENV_FILE" | cut -d= -f2-)"
@@ -49,10 +42,8 @@ EOF
 echo "--> coturn"
 sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__TURN_SECRET__|$TURN_SECRET|g" \
   "$DEPLOY/turnserver.conf" >/etc/turnserver.conf
-# secret is in there --> only root + coturn can read it
 chmod 640 /etc/turnserver.conf
 if getent group turnserver >/dev/null; then chgrp turnserver /etc/turnserver.conf; fi
-# older coturn packages ship disabled
 if [[ -f /etc/default/coturn ]]; then
   sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn
 fi
@@ -69,11 +60,11 @@ systemctl restart rtpscope-call coturn caddy
 
 if [[ ${SKIP_UFW:-} != 1 ]]; then
   echo "--> firewall"
-  ufw allow 22/tcp      # ssh, don't lock ourselves out
-  ufw allow 80/tcp      # let's encrypt + redirect to https
-  ufw allow 443         # https (tcp) + http/3 (udp)
-  ufw allow 3478        # stun/turn, udp + tcp
-  ufw allow 49160:49260/udp  # turn relay ports, matches turnserver.conf
+  ufw allow 22/tcp
+  ufw allow 80/tcp
+  ufw allow 443
+  ufw allow 3478
+  ufw allow 49160:49260/udp
   ufw --force enable
 fi
 

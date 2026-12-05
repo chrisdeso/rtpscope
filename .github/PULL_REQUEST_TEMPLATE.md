@@ -1,7 +1,7 @@
-## What / why
+## Summary
 <!-- Closes #N -->
 
-## How tested
+## Testing
 <!-- command + output, or screenshot -->
 
 ## Risk

@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# dev-turn.sh --> coturn in docker for testing on the lan (no vps needed), e.g. phones on wifi
-# usage: deploy/dev-turn.sh [lan-ip]      stop it with: docker stop rtpscope-turn
-# prints the line to start the call server against it.
-# unlike deploy/turnserver.conf this allows relaying to private (lan) addresses, so lan only.
 set -euo pipefail
 
-# default --> the address this machine uses to reach the internet, i.e. its lan ip
 IP="${1:-$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')}"
 SECRET="${TURN_SECRET:-$(openssl rand -hex 16)}"
 

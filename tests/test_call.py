@@ -7,10 +7,9 @@ import time
 from aiohttp.test_utils import TestClient, TestServer
 
 from rtpscope.call import server
-from rtpscope.call.server import MAX_PEERS, create_call_app
+from rtpscope.call.server import create_call_app
 
 
-# spin the app up on a random port for one test, no pytest-aiohttp needed
 def run(test, app=None):
     async def main():
         async with TestClient(TestServer(app or create_call_app())) as client:
@@ -22,6 +21,7 @@ def run(test, app=None):
 async def join(client, room="lab", name="a"):
     ws = await client.ws_connect("/ws")
     await ws.send_json({"type": "join", "room": room, "name": name})
+
     return ws, await ws.receive_json(timeout=2)
 
 
@@ -45,7 +45,6 @@ def test_join_relay_leave():
         joined = await a.receive_json(timeout=2)
         assert joined == {"type": "peer-joined", "id": welcome_b["id"], "name": "bob"}
 
-        # bob offers to alice --> server passes it on with bob's id as "from"
         offer = {"sdp": {"type": "offer", "sdp": "v=0"}}
         await b.send_json({"type": "signal", "to": welcome_a["id"], "data": offer})
         relayed = await a.receive_json(timeout=2)
@@ -70,15 +69,41 @@ def test_rooms_are_separate():
     run(test)
 
 
-def test_room_full():
+def test_room_full_with_cap():
     async def test(client):
-        sockets = [(await join(client, name=str(i)))[0] for i in range(MAX_PEERS)]
+        sockets = [(await join(client, name=str(i)))[0] for i in range(3)]
+        _, reply = await join(client, name="late")
+        assert reply["type"] == "error"
+        for ws in sockets:
+            await ws.close()
+
+    run(test, create_call_app(max_peers=3))
+
+
+def test_default_cap_is_ten():
+    async def test(client):
+        sockets = [(await join(client, name=str(i)))[0] for i in range(10)]
         _, reply = await join(client, name="late")
         assert reply["type"] == "error"
         for ws in sockets:
             await ws.close()
 
     run(test)
+
+
+def test_cap_zero_means_no_cap():
+    async def test(client):
+        sockets = []
+        for i in range(12):
+            ws, reply = await join(client, name=str(i))
+            assert reply["type"] == "welcome"
+            sockets.append(ws)
+        listed = await (await client.get("/rooms")).json()
+        assert len(listed[0]["peers"]) == 12
+        for ws in sockets:
+            await ws.close()
+
+    run(test, create_call_app(max_peers=0))
 
 
 def test_first_message_must_be_join():
@@ -100,12 +125,11 @@ def test_active_rooms_listed():
         listed = await (await client.get("/rooms")).json()
         assert [r["room"] for r in listed] == ["lab", "other"]
         assert listed[0]["peers"] == ["alice", "bob"]
-        assert listed[0]["max"] == MAX_PEERS
+        assert listed[0]["max"] == 10
         assert listed[0]["started"] <= time.time()
 
         for ws in (a, b, c):
             await ws.close()
-        # give the server a beat to run the handlers' cleanup
         await asyncio.sleep(0.05)
         assert await (await client.get("/rooms")).json() == []
 
@@ -122,7 +146,6 @@ def test_no_ice_servers_by_default():
     run(test)
 
 
-# turn login has to be what coturn's use-auth-secret expects or browsers silently can't relay
 def test_turn_credentials():
     async def test(client):
         a, welcome = await join(client)
