@@ -1,8 +1,40 @@
 # rtpscope
 
-Diagnose whose fault a degraded WebRTC call is: the **wire path** (RTP/RTCP on the network) or the **pixel path** (what gets rendered).
+A browser video call that works out whose fault a bad call is. Either the network is losing or delaying packets (the wire path), or a computer is failing to decode and draw the video (the pixel path). rtpscope reads WebRTC's own stats every second and shows the answer on every tile.
+
+![Two people in a call on a network with 8% packet loss. The stats panel on Grace's tile reads "Network, wire, loss 5.7%", and the event feed shows the sender dropping to 360p.](docs/img/network.png)
+
+That screenshot is a real call run through 8% packet loss. The panel blames the network and lists every rule that fired. The feed in the corner shows the ladder stepping the video down to 360p in response.
 
 CS 4372 Multimedia Systems, Texas State, Fall 2026. Owners per area are in `.github/CODEOWNERS`; who did what goes in `CONTRIBUTIONS.md`.
+
+## What you see in a call
+
+Every label in the stats panel opens a short explanation: what the number measures, your current value, the normal range, and the `getStats` field it comes from. The badge in the top-left of each tile says how the two browsers reached each other (`direct`, `via NAT` or `relayed` through TURN), and clicking it shows the hops and the SRTP cipher in use.
+
+<p>
+  <img src="docs/img/explain.png" width="49%" alt="Dark theme. A popover over the stats panel explains jitter, with the current value, the normal range and the RFC 3550 source.">
+  <img src="docs/img/path.png" width="49%" alt="The path popover: You to Them, a direct path over UDP, encrypted with SRTP and DTLS 1.3.">
+</p>
+
+The lobby has a "How a call works" card that explains signalling, ICE, DTLS-SRTP and adaptation. While a peer connects, their tile lists those steps as they happen, with the number of candidate addresses found. On a phone the controls shrink to icons and the panel keeps the four main numbers.
+
+<p>
+  <img src="docs/img/lobby.png" width="66%" alt="The lobby: join form, an empty Active meetings card, and the How a call works card open.">
+  <img src="docs/img/mobile.png" width="30%" alt="Phone width, dark theme: two stacked tiles and the compact control bar.">
+</p>
+
+### How the verdict is picked
+Each remote tile runs `diagnose()` in `hud.js` once a second. The first rule that matches names the verdict, and network rules come first, as in the testbed's `analyze.py`, because loss also causes freezes and blur.
+
+| verdict | fires when | example |
+|---|---|---|
+| Network (wire) | their video loses over 1% of packets, jitter passes 30 ms, estimated delay passes 150 ms, or they report loss on yours | `loss 5.7%` |
+| Render (pixel) | freezes or dropped frames with loss under 1%, or PSNR under 33 dB at full 720p | `1 freeze` |
+| Sender-limited | your encoder is CPU-bound, or their frame rate falls below 70% of its best on a clean network | `fps 12 of 30` |
+| Adapting | your ladder stepped down, or the browser cut resolution for bandwidth | `bandwidth low · 360p` |
+
+Rules based on frame rate, resolution and PSNR wait out the first 6 seconds, while the encoder is still ramping up. Thresholds live in `LIMITS` at the top of `hud.js`, and the tests in `tests/hud.test.mjs` cover each edge.
 
 ## Status
 | area | code | state |
@@ -54,12 +86,15 @@ deploy/                         vps install (setup.sh, caddy, coturn, systemd), 
 deploy/hetzner/                 hetzner deploy from your laptop: deploy.sh <host> <domain> --turn (see its README)
 certs/                          local tls certs, gitignored
 docs/meetings/                  meeting notes and decisions (ADRs)
+docs/img/                       README screenshots
+docs/webrtc-audit.md            WebRTC audit and in-call teaching ideas
 ```
 
 ## Call app
 Media goes browser to browser (mesh). The server only relays SDP and ICE candidates and hands out STUN/TURN settings.
 
-- No camera? Tick "Use a test pattern". It's also used automatically when the camera fails.
+- No camera? Tick "Send a test pattern instead of my camera". The app also falls back to it when the camera fails.
+- The dice button next to the room field picks a room named after a computer scientist, like `hopper-42` or `schulzrinne-17`.
 - Class demo / hotspot, one command: `deploy/demo.sh` sets up the venv, a cert for this machine's LAN IP, local TURN (docker) and the server, then prints the URL. Re-run it after you switch networks. The manual steps are below.
 - Another machine on the LAN: the camera needs HTTPS (or localhost). Make a throwaway cert (replace `<lan-ip>`), then open `https://<lan-ip>:8087` and click through the warning once per device:
   ```sh
@@ -98,8 +133,8 @@ Each browser picks how it adapts its outgoing video on the join form (or `?strat
 S0 fixed 720p, S1 Chrome's own adaptation, S2 our 3-rung ladder driven by the bandwidth estimate,
 S3 the ladder plus a rising-delay rule (RTT). Code: `src/rtpscope/call/static/adapt.js` (pure
 `decide(state, stats, strategy)` + the 1-s `getStats` -> `setParameters` loop) and `quality.js`
-(PSNR-lite on the test pattern's color bars). Every tile shows the live rung and numbers
-(`hud.js`, toggled with the Stats button).
+(PSNR-lite on the test pattern's color bars). Every remote tile shows the live rung, the verdict and
+the numbers (`hud.js`, toggled with the Stats button or S).
 
 Reproduce the results (Linux, no sudo: runs in a private network namespace with `tc`):
 
