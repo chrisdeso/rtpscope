@@ -167,9 +167,7 @@ function connect(id, name) {
     send({ type: "signal", to: id, data: { candidate } });
   };
   pc.oniceconnectionstatechange = () => renderSteps(peer);
-  pc.ontrack = ({ streams }) => {
-    tile.querySelector("video").srcObject = streams[0];
-  };
+  pc.ontrack = ({ streams }) => attach(tile, streams[0]);
   pc.onconnectionstatechange = () => {
     tile.querySelector(".dot").className = `dot ${pc.connectionState}`;
     tile.classList.toggle("failed", pc.connectionState === "failed");
@@ -329,7 +327,10 @@ function layout() {
     const rows = Math.ceil(n / cols);
     best = Math.max(best, Math.min((W - gap * (cols - 1)) / cols, (((H - gap * (rows - 1)) / rows) * 16) / 9));
   }
-  grid.style.setProperty("--tile-w", `${Math.floor(Math.max(best, 140))}px`);
+  const tileW = Math.floor(Math.max(best, 140));
+  grid.style.setProperty("--tile-w", `${tileW}px`);
+  // Tiles are 16:9, so under 320 wide means under 180 tall: too short for the connection steps.
+  grid.classList.toggle("small-tiles", tileW < 320);
 }
 
 let clockTimer = null;
@@ -377,10 +378,34 @@ function addTile(name, stream, { local = false, pattern = false, initial = name 
   } else {
     video.addEventListener("playing", () => tile.classList.add("live-video"));
   }
-  if (stream) video.srcObject = stream;
+  tile.querySelector(".tap-play").onclick = playAll;
   const waiting = $("grid").querySelector(".waiting");
   $("grid").insertBefore(tile, waiting);
+  if (stream) attach(tile, stream);
   return tile;
+}
+
+// iOS Safari can leave a <video> black unless play() is called after srcObject is set, and it
+// refuses unmuted playback without a tap. Attach once per stream, then ask for a tap if refused.
+function attach(tile, stream) {
+  const video = tile.querySelector("video");
+  if (stream && video.srcObject !== stream) video.srcObject = stream;
+  play(tile);
+}
+
+function play(tile) {
+  const video = tile.querySelector("video");
+  if (!video.srcObject) return;
+  video.play().then(
+    () => tile.classList.remove("needs-tap"),
+    (err) => {
+      if (err.name === "NotAllowedError") tile.classList.add("needs-tap");
+    },
+  );
+}
+
+function playAll() {
+  document.querySelectorAll("#grid > .tile:not(.waiting)").forEach(play);
 }
 
 function showCall(room) {
@@ -588,6 +613,9 @@ $("theme").onclick = () => setTheme(currentTheme() === "dark" ? "light" : "dark"
 $("help").onclick = () => ($("shortcuts").open ? $("shortcuts").close() : $("shortcuts").showModal());
 document.addEventListener("keydown", onKey);
 new ResizeObserver(layout).observe($("grid"));
+// WebKit blanks video while the page is hidden and doesn't always resume it.
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && playAll());
+addEventListener("pageshow", playAll);
 new MutationObserver(layout).observe($("grid"), { childList: true });
 
 $("join-form").addEventListener("submit", async (event) => {
