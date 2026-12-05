@@ -1,4 +1,6 @@
 import { LADDER, STRATEGIES } from "./adapt.js";
+import { explain } from "./explain.js";
+import { GLOSSARY } from "./learn.js";
 
 const fmt = (v, digits = 0) => (v == null || v === "" || Number.isNaN(Number(v)) ? "-" : Number(v).toFixed(digits));
 const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -27,6 +29,7 @@ export const LIMITS = {
 };
 export const PSNR_MIN = 15;
 export const WARMUP_TICKS = 6;
+export const FULL_HEIGHT = 720;
 
 export const KINDS = {
   ok: { label: "Healthy", path: "" },
@@ -103,7 +106,7 @@ export function diagnose(row = {}, base = {}) {
   if (freezes && !lossy) add("pixel", "bad", plural(freezes, "freeze"), "video froze with no packet loss: the decode/render side");
   if (dropped && !lossy)
     add("pixel", g("dropped", dropped), `dropped ${plural(dropped, "frame")}`, "frames arrived but were dropped before display");
-  if (bad("psnr", psnr) && !lossy && !smaller)
+  if (bad("psnr", psnr) && !lossy && !smaller && warm && height >= FULL_HEIGHT)
     add("pixel", g("psnr", psnr), `quality ${psnr.toFixed(1)} dB`, "PSNR-lite on the test pattern fell at full resolution");
 
   if (bad("lossPct", outLoss))
@@ -146,21 +149,21 @@ const METRICS = [
 ];
 
 const DETAILS = [
-  ["Their video → you", [
+  ["From them", [
     ["resolution", (r) => (r.recvHeight != null ? `${r.recvHeight}p` : "-")],
-    ["rtt", (r) => `${fmt(r.rttMs)} ms`, (r, b) => grade("rttMs", r.rttMs, b)],
-    ["jitter buffer", (r) => `${fmt(r.jitterBufferMs)} ms`, (r, b) => grade("bufferMs", r.jitterBufferMs, b)],
-    ["freezes / dropped, total", (r) => `${fmt(r.freezeCount)} / ${fmt(r.framesDropped)}`],
-    ["a/v offset", (r) => `${fmt(r.avSyncMs)} ms`, (r, b) => grade("avSyncMs", r.avSyncMs, b)],
-    ["audio jitter / loss", (r) => `${fmt(r.audioJitterMs)} ms / ${fmt(r.audioLossPct, 1)}%`],
-    ["audio concealed", (r) => `${fmt(r.audioConcealedPct, 1)}%`],
+    ["rtt", (r) => `${fmt(r.rttMs)} ms`, (r, b) => grade("rttMs", r.rttMs, b), "rttMs"],
+    ["jitter buffer", (r) => `${fmt(r.jitterBufferMs)} ms`, (r, b) => grade("bufferMs", r.jitterBufferMs, b), "bufferMs"],
+    ["freezes / dropped, total", (r) => `${fmt(r.freezeCount)} / ${fmt(r.framesDropped)}`, null, "freezes"],
+    ["a/v offset", (r) => `${fmt(r.avSyncMs)} ms`, (r, b) => grade("avSyncMs", r.avSyncMs, b), "avSyncMs"],
+    ["audio jitter / loss", (r) => `${fmt(r.audioJitterMs)} ms / ${fmt(r.audioLossPct, 1)}%`, null, "audio"],
+    ["audio concealed", (r) => `${fmt(r.audioConcealedPct, 1)}%`, null, "audio"],
   ]],
-  ["Your video → them", [
-    ["ladder", (r) => `${r.strategy ?? "-"} · ${r.rungName ?? "-"} · ${r.reason ?? "-"}`],
+  ["From you", [
+    ["ladder", (r) => `${r.strategy ?? "-"} · ${r.rungName ?? "-"} · ${r.reason ?? "-"}`, null, "ladder"],
     ["sending", (r) => `${fmt(num(r.sendBitrate) != null ? r.sendBitrate / 1000 : null)} kb/s · ${fmt(r.sendHeight)}p · ${fmt(r.sendFps)} fps`],
-    ["bandwidth estimate", (r) => `${fmt(num(r.estimate) != null ? r.estimate / 1000 : null)} kb/s`],
-    ["limited by", (r) => r.limitation || "-"],
-    ["loss (their report)", (r) => `${fmt(num(r.loss) != null ? r.loss * 100 : null, 1)}%`, (r, b) => grade("lossPct", num(r.loss) != null ? r.loss * 100 : null, b)],
+    ["bandwidth estimate", (r) => `${fmt(num(r.estimate) != null ? r.estimate / 1000 : null)} kb/s`, null, "estimate"],
+    ["limited by", (r) => r.limitation || "-", null, "limitation"],
+    ["loss (their report)", (r) => `${fmt(num(r.loss) != null ? r.loss * 100 : null, 1)}%`, (r, b) => grade("lossPct", num(r.loss) != null ? r.loss * 100 : null, b), "outLoss"],
   ]],
 ];
 
@@ -189,15 +192,39 @@ function node(tag, className, text) {
   return el;
 }
 
+function hint(tag, className, text, key) {
+  const el = node(tag, className, text);
+  if (tag === "button") el.type = "button";
+  if (key) {
+    el.dataset.explain = key;
+    el.setAttribute("aria-expanded", "false");
+    el.title = "What is this?";
+  }
+  return el;
+}
+
+const spaced = (el) => (el ? [...el.childNodes].map((n) => n.textContent).join(" ").trim() : null);
+
+function onExplain(e) {
+  const b = e.target.closest("[data-explain]");
+  if (!b) return;
+  const now =
+    spaced(b.closest(".st-cell")?.querySelector(".st-value")) ??
+    b.closest("dt")?.nextElementSibling?.textContent ??
+    b.dataset.now ??
+    "";
+  explain(b, GLOSSARY[b.dataset.explain], { now });
+}
+
 function build(el) {
   el.classList.add("st");
   el.replaceChildren();
   const head = node("div", "st-head");
   const verdict = node("div", "st-verdict");
   const kind = node("b", "st-kind");
-  const path = node("span", "st-path");
+  const path = hint("button", "st-path", "", "wire");
   verdict.append(node("span", "st-dot"), kind, path);
-  const ladder = node("div", "st-ladder");
+  const ladder = hint("button", "st-ladder", null, "ladder");
   const strat = node("span", "st-strat");
   const bars = node("span", "st-bars");
   bars.append(...LADDER.map(() => node("i")));
@@ -219,7 +246,7 @@ function build(el) {
     svg.classList.add("st-spark");
     const line = document.createElementNS(SVG, "path");
     svg.append(line);
-    cell.append(node("span", "st-label", m.label), value, svg);
+    cell.append(hint("button", "st-label", m.label, m.key), value, svg);
     return { m, cell, value, line };
   });
   const metrics = node("div", "st-metrics");
@@ -233,9 +260,11 @@ function build(el) {
   const findings = node("ul", "st-findings");
   const rows = DETAILS.map(([title, items]) => {
     const dl = node("dl");
-    const cellsOut = items.map(([label, value, tone]) => {
+    const cellsOut = items.map(([label, value, tone, key]) => {
       const dd = node("dd");
-      dl.append(node("dt", "", label), dd);
+      const dt = node("dt");
+      dt.append(key ? hint("button", "st-term", label, key) : label);
+      dl.append(dt, dd);
       return { dd, value, tone };
     });
     details.append(node("h4", "", title), dl);
@@ -251,6 +280,7 @@ function build(el) {
     more.setAttribute("aria-expanded", String(state.open));
     more.textContent = state.open ? "less" : "details";
   };
+  el.addEventListener("click", onExplain);
   el.append(head, culprit, metrics, more, details);
   const panel = { state, verdict, kind, path, strat, bars, rung, ladder, culprit, culpritText, dir, cells, findings, rows };
   panels.set(el, panel);
@@ -268,6 +298,8 @@ export function renderHud(el, row) {
   p.kind.textContent = v.label;
   p.path.textContent = v.path;
   p.path.hidden = !v.path;
+  p.path.dataset.explain = v.kind;
+  p.path.dataset.now = v.culprit;
   p.culpritText.textContent = v.culprit;
   p.dir.textContent = v.kind === "ok" || v.kind === "idle" ? "" : v.dir === "out" ? "your video" : "their video";
   p.culprit.title = v.why;
@@ -276,7 +308,7 @@ export function renderHud(el, row) {
   const r = num(row.rung);
   p.strat.textContent = row.strategy ?? "";
   p.rung.textContent = row.rungName ?? "";
-  p.ladder.title = `${row.strategy}: ${STRATEGIES[row.strategy] ?? ""}${row.reason ? ` · ${row.reason}` : ""}`;
+  p.ladder.dataset.now = `${row.strategy}: ${STRATEGIES[row.strategy] ?? ""}${row.reason ? `, ${row.reason}` : ""}`;
   p.ladder.dataset.auto = String(r == null);
   [...p.bars.children].forEach((bar, i) => bar.classList.toggle("on", r != null && i < LADDER.length - r));
 

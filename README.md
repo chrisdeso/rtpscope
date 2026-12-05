@@ -7,7 +7,7 @@ CS 4372 Multimedia Systems, Texas State, Fall 2026. Owners per area are in `.git
 ## Status
 | area | code | state |
 |---|---|---|
-| Call (conferencing app) | `src/rtpscope/call/` | v1 works: browser mesh call, up to 4 per room, STUN/TURN, VPS deploy |
+| Call (conferencing app) | `src/rtpscope/call/` | v1 works: browser mesh call, up to 10 per room, STUN/TURN, VPS deploy, in-call WebRTC explanations |
 | Adaptation | `src/rtpscope/call/static/adapt.js` | S0-S3, 3-rung ladder, live HUD (Stats button), stats CSV |
 | Buffering + sync | `src/rtpscope/receiver/` | python receiver: own jitter buffer, RTCP-SR A/V sync, measured e2e delay + A/V offset |
 | Quality | `src/rtpscope/call/static/quality.js` | PSNR-lite against the test pattern's bars |
@@ -44,7 +44,8 @@ Editor LSP: `.venv/bin/basedpyright-langserver` and `.venv/bin/ruff server`. `py
 ```
 src/rtpscope/call/server.py     signaling server (aiohttp): rooms, websocket relay, turn logins
 src/rtpscope/call/static/       browser client: call.js (webrtc), adapt.js (ladder), quality.js (PSNR-lite),
-                                pattern.js (barcode/flash/beep), hud.js, index.html, style.css
+                                pattern.js (barcode/flash/beep), hud.js (stats panel), learn.js (teaching copy),
+                                explain.js (popovers), index.html, style.css, stats.css
 src/rtpscope/receiver/          python receiver (aiortc): jitter buffer, a/v sync, pattern reader
 scripts/                        run_eval.py, analyze.py, aggregate.py, architecture.py, throttle.sh
 src/rtpscope/testbed/           fake network (netem.py), stats logger (stats.py), chrome driver, runner
@@ -182,7 +183,7 @@ The call app has no testbed code in it. The runner injects a small script before
 
 ## Workflow and rules
 - `main` is always demoable and protected. Branch as `<area>/<short-desc>`, open draft PRs early, `Closes #N`.
-- Conventional Commits for PR titles (`feat(call): …`). PRs are squash merged, need 1 approving review, and CI (ruff, pytest and the node tests) must pass. Exception: merge PRs that bring in a teammate's commits with a merge commit, so their authorship survives.
+- Conventional Commits for PR titles (`feat(call): ...`). PRs are squash merged, need 1 approving review, and CI (ruff, pytest and the node tests) must pass. Exception: merge PRs that bring in a teammate's commits with a merge commit, so their authorship survives.
 - Log your work in `CONTRIBUTIONS.md`.
-- **Never commit** pcaps, recordings, `runs/`, `.env` or `*.env`, keys or certs, or real IPs (use 192.0.2.x / 198.51.100.x / 203.0.113.x). `.gitignore` covers most of these.
+- Never commit pcaps, recordings, `runs/`, `.env` or `*.env`, keys or certs, or real IPs (use 192.0.2.x / 198.51.100.x / 203.0.113.x). `.gitignore` covers most of these.
 - AI assistants: read this file, `CONTRIBUTING.md` and the module you're touching. Run the "everything CI runs" command before you call something done.

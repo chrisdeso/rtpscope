@@ -33,6 +33,8 @@ export function readStats(report, prev = null) {
     byId.get(transport?.selectedCandidatePairId) ??
     all.find((s) => s.type === "candidate-pair" && s.nominated && s.state === "succeeded");
 
+  const localCand = byId.get(pair?.localCandidateId);
+  const remoteCand = byId.get(pair?.remoteCandidateId);
   const t = (out ?? inb ?? pair ?? {}).timestamp ?? Date.now();
   const dt = prev ? (t - prev.t) / 1000 : 0;
   const rate = (now, before) => (dt > 0 && now != null && before != null ? ((now - before) * 8) / dt : null);
@@ -68,6 +70,16 @@ export function readStats(report, prev = null) {
       inb?.estimatedPlayoutTimestamp != null && audioIn?.estimatedPlayoutTimestamp != null
         ? audioIn.estimatedPlayoutTimestamp - inb.estimatedPlayoutTimestamp
         : null,
+    localType: localCand?.candidateType ?? null,
+    remoteType: remoteCand?.candidateType ?? null,
+    protocol: localCand?.protocol ?? null,
+    relayProtocol: localCand?.relayProtocol ?? null,
+    pathPrivate: localCand || remoteCand ? [localCand, remoteCand].every((c) => !c || isPrivate(c.address ?? c.ip)) : null,
+    pliSent: inb?.pliCount ?? null,
+    pliReceived: out?.pliCount ?? null,
+    nackReceived: out?.nackCount ?? null,
+    srtpCipher: transport?.srtpCipher ?? null,
+    tlsVersion: transport?.tlsVersion ?? null,
   };
   const delta = (k) => (s[k] != null && prev?.[k] != null ? s[k] - prev[k] : null);
   const lost = delta("audioLost");
@@ -88,6 +100,18 @@ export function readStats(report, prev = null) {
   s.jitterBufferMs = dDelay != null && dCount > 0 ? (dDelay / dCount) * 1000 : null;
   s.latencyMs = s.rttMs != null ? s.rttMs / 2 + (s.jitterBufferMs ?? 0) : null;
   return s;
+}
+
+export function isPrivate(address) {
+  if (!address) return true;
+  const a = String(address).toLowerCase();
+  return (
+    a.endsWith(".local") ||
+    /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) ||
+    a === "::1" ||
+    /^f[cd]/.test(a) ||
+    a.startsWith("fe80")
+  );
 }
 
 function rttMs(remoteIn, pair) {

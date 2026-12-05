@@ -1,5 +1,7 @@
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
 import { renderHud } from "./hud.js";
+import { closeExplain, explain } from "./explain.js";
+import { CONNECT_STEPS, FACTS, HOW_STEPS, connectStage, narrate, pathInfo, securityLine } from "./learn.js";
 import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
 
@@ -106,9 +108,10 @@ async function onMessage(message, room) {
       setConn("open");
       showCall(room);
       for (const p of message.peers) {
-        const { pc } = connect(p.id, p.name);
-        await pc.setLocalDescription();
-        send({ type: "signal", to: p.id, data: { sdp: pc.localDescription } });
+        const peer = connect(p.id, p.name);
+        await peer.pc.setLocalDescription();
+        send({ type: "signal", to: p.id, data: { sdp: peer.pc.localDescription } });
+        renderSteps(peer);
       }
       break;
     case "peer-joined":
@@ -139,6 +142,7 @@ async function onSignal(from, data) {
       await pc.setLocalDescription();
       send({ type: "signal", to: from, data: { sdp: pc.localDescription } });
     }
+    renderSteps(peer);
   } else if (data.candidate) {
     await pc.addIceCandidate(data.candidate);
   }
@@ -149,20 +153,30 @@ function connect(id, name) {
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
 
   const tile = addTile(name, null, { initial: name });
-  const peer = { name, pc, tile, stopAdapter: null };
+  const peer = { name, pc, tile, stopAdapter: null, found: 0, story: {}, row: null };
   peers.set(id, peer);
   updateWaiting();
+  renderSteps(peer);
+  tile.querySelector("video").addEventListener("playing", () => renderSteps(peer));
+  tile.querySelector(".path").onclick = (e) => showPath(e.currentTarget, peer);
 
   pc.onicecandidate = ({ candidate }) => {
-    if (candidate) send({ type: "signal", to: id, data: { candidate } });
+    if (!candidate) return;
+    peer.found++;
+    renderSteps(peer);
+    send({ type: "signal", to: id, data: { candidate } });
   };
+  pc.oniceconnectionstatechange = () => renderSteps(peer);
   pc.ontrack = ({ streams }) => {
     tile.querySelector("video").srcObject = streams[0];
   };
   pc.onconnectionstatechange = () => {
     tile.querySelector(".dot").className = `dot ${pc.connectionState}`;
     tile.classList.toggle("failed", pc.connectionState === "failed");
-    tile.querySelector(".avatar .state").textContent = CONN_TEXT[pc.connectionState] ?? "Connecting…";
+    tile.querySelector(".avatar .state").textContent = CONN_TEXT[pc.connectionState] ?? "";
+    renderSteps(peer);
+    if (pc.connectionState === "disconnected") feed(`Lost the path to ${name}, ICE is checking it again`);
+    if (pc.connectionState === "failed") feed(`No working path to ${name}`);
     if (pc.connectionState === "connected" && !peer.stopAdapter) {
       const probe = makeProbe(tile.querySelector("video"));
       peer.stopAdapter = startAdapter(pc, { strategy, probe, onTick: (row) => onStats(id, tile, row) });
@@ -196,6 +210,8 @@ function leave() {
   localTile?.remove();
   localTile = null;
   $("grid").replaceChildren();
+  $("feed").replaceChildren();
+  closeExplain();
   inbox = Promise.resolve();
   setConn("");
   clearInterval(clockTimer);
@@ -211,7 +227,65 @@ function leave() {
   refreshMeetings();
 }
 
-const CONN_TEXT = { new: "Connecting…", connecting: "Connecting…", failed: "Couldn't connect", disconnected: "Reconnecting…" };
+const CONN_TEXT = { failed: "Couldn't connect", disconnected: "Reconnecting..." };
+
+function renderSteps(peer) {
+  const { pc, tile } = peer;
+  const video = tile.querySelector("video");
+  const at = connectStage({
+    local: !!pc.localDescription,
+    remote: !!pc.remoteDescription,
+    ice: pc.iceConnectionState,
+    conn: pc.connectionState,
+    playing: tile.classList.contains("live-video") || (video.readyState >= 2 && !video.paused),
+  });
+  const list = tile.querySelector(".steps");
+  if (list.children.length !== CONNECT_STEPS.length) {
+    list.replaceChildren(...CONNECT_STEPS.map(({ title }) => Object.assign(el("li"), { title })));
+  }
+  [...list.children].forEach((li, i) => {
+    const step = CONNECT_STEPS[i];
+    li.textContent = i === 1 && peer.found ? `${step.label} (${peer.found} found)` : step.label;
+    li.className = i < at ? "done" : i === at ? "now" : "";
+    if (i === at) li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
+  });
+}
+
+function showPath(button, peer) {
+  const row = peer.row ?? {};
+  const path = pathInfo(row);
+  if (!path) return;
+  const via = path.transport ? `Packets travel over ${path.transport.toUpperCase()}. ` : "";
+  explain(button, { title: path.title, body: path.body, source: "candidate-pair, local-candidate and remote-candidate candidateType" }, {
+    hops: path.hops,
+    extra: `${via}${securityLine(row)}`,
+    now: `${row.localType ?? "?"} to ${row.remoteType ?? "?"}`,
+  });
+}
+
+function updatePath(peer) {
+  const button = peer.tile.querySelector(".path");
+  const path = pathInfo(peer.row);
+  button.hidden = !path;
+  if (!path) return;
+  button.textContent = path.badge;
+  button.dataset.kind = path.kind;
+  button.setAttribute("aria-label", `Connection path: ${path.title}. What does this mean?`);
+}
+
+const FEED_MAX = 4;
+const FEED_MS = 15_000;
+
+function feed(text) {
+  const list = $("feed");
+  const now = new Date();
+  const item = el("li");
+  item.append(el("time", "", now.toTimeString().slice(0, 8)), el("span", "", text));
+  list.append(item);
+  while (list.children.length > FEED_MAX) list.firstElementChild.remove();
+  setTimeout(() => item.remove(), FEED_MS);
+}
 
 function setPressed(id, on) {
   $(id).classList.toggle("off", !on);
@@ -227,8 +301,15 @@ function updateWaiting() {
   if (waiting) return;
   const node = $("waiting-template").content.firstElementChild.cloneNode(true);
   node.querySelector(".invite").onclick = copyLink;
+  const fact = node.querySelector(".fact");
+  let i = Math.floor(Math.random() * FACTS.length);
+  const show = () => (fact.textContent = FACTS[i++ % FACTS.length]);
+  show();
+  const timer = setInterval(() => (node.isConnected ? show() : clearInterval(timer)), FACT_MS);
   $("grid").append(node);
 }
+
+const FACT_MS = 9000;
 
 function layout() {
   const grid = $("grid");
@@ -266,7 +347,15 @@ let showStats = true;
 function onStats(id, tile, row) {
   const hud = tile.querySelector(".hud");
   hud.hidden = !showStats;
-  renderHud(hud, row);
+  const verdict = renderHud(hud, row);
+  const peer = peers.get(id);
+  if (peer) {
+    peer.row = row;
+    updatePath(peer);
+    const told = narrate(peer.story, row, verdict, peer.name);
+    peer.story = told.state;
+    told.events.forEach(feed);
+  }
   send({ type: "stats", peer: id, row });
 }
 
@@ -315,7 +404,7 @@ function setConn(state) {
 
 function setBusy(busy) {
   $("join-form").setAttribute("aria-busy", String(busy));
-  $("join-form").querySelector(".label").textContent = busy ? "Joining…" : "Join call";
+  $("join-form").querySelector(".label").textContent = busy ? "Joining..." : "Join call";
 }
 
 function showJoinError(reason) {
@@ -476,12 +565,30 @@ $("stats").onclick = (e) => {
   e.currentTarget.classList.toggle("off", !showStats);
   e.currentTarget.setAttribute("aria-pressed", String(showStats));
   for (const hud of document.querySelectorAll(".tile .hud")) hud.hidden = !showStats || !hud.textContent;
+  $("feed").hidden = !showStats;
+  if (!showStats) closeExplain();
 };
 $("mic").onclick = (e) => toggle("audio", e.currentTarget);
 $("cam").onclick = (e) => toggle("video", e.currentTarget);
 $("copy").onclick = copyLink;
 $("leave").onclick = () => leave();
 window.addEventListener("beforeunload", () => leave());
+
+$("how-steps").replaceChildren(
+  ...HOW_STEPS.map(({ title, body }) => {
+    const li = el("li");
+    li.append(el("h3", "", title), el("p", "", body));
+    return li;
+  }),
+);
+try {
+  $("how").open = localStorage.getItem("rtpscope.how") === "open";
+} catch {}
+$("how").addEventListener("toggle", () => {
+  try {
+    localStorage.setItem("rtpscope.how", $("how").open ? "open" : "closed");
+  } catch {}
+});
 
 refreshMeetings();
 setInterval(refreshMeetings, MEETINGS_INTERVAL_MS);

@@ -105,3 +105,20 @@
   .tile .hud.st { width: min(220px, calc(100% - 20px)); padding: 6px 8px; }
   .st-metrics { grid-template-columns: repeat(2, 1fr); }
 }
+
+.hud.st button[data-explain] {
+  height: auto; min-width: 0; padding: 0; margin: 0;
+  background: none; border: 0; border-radius: 3px;
+  color: inherit; font: inherit; text-align: left;
+  cursor: help;
+}
+.hud.st .st-label[data-explain], .hud.st .st-term {
+  justify-self: start;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+}
+.hud.st .st-label[data-explain] { color: var(--st-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.hud.st button.st-path { padding: 0 5px; border: 1px solid var(--st-line); border-radius: 4px; color: var(--st-muted); font: 10px/1.5 var(--mono, ui-monospace, monospace); }
+.hud.st button.st-ladder { display: flex; align-items: center; gap: 5px; color: var(--st-muted); font: 11px var(--mono, ui-monospace, monospace); }
+.hud.st button[data-explain]:hover { color: var(--st-text); }
+.hud.st button[data-explain][aria-expanded="true"] { color: var(--st-text); background: color-mix(in srgb, var(--st-text) 10%, transparent); }

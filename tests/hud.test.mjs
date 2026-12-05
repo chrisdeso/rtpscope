@@ -114,3 +114,14 @@ test("sparkPath right-aligns the series and breaks on gaps", () => {
 });
 
 const pick = (v) => [v.kind, v.tone, v.culprit];
+
+test("low PSNR during warm-up is not blamed on the pixel path", () => {
+  const row = { recvLossPct: 0, recvFps: 30, recvHeight: 720, psnr: 26 };
+  assert.notEqual(diagnose(row, { ticks: 1, fps: 30, height: 720 }).kind, "pixel");
+  assert.equal(diagnose(row, { ticks: 10, fps: 30, height: 720 }).kind, "pixel");
+});
+
+test("low PSNR below full resolution is the sender adapting, not the pixel path", () => {
+  const row = { recvLossPct: 0, recvFps: 30, recvHeight: 360, psnr: 26 };
+  assert.notEqual(diagnose(row, { ticks: 10, fps: 30, height: 360 }).kind, "pixel");
+});

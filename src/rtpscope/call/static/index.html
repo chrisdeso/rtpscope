@@ -48,7 +48,7 @@
   <main id="lobby">
     <section class="intro">
       <h1>Calls that tell you <em>why</em> they stutter.</h1>
-      <p class="muted">A small mesh video call that watches its own wire and pixels, so a bad call comes with a cause.</p>
+      <p class="muted">A video call for up to 10 people that measures its own network and video. When the call gets worse, it shows which one caused it.</p>
     </section>
 
     <form id="join-form" class="card join" autocomplete="off">
@@ -82,6 +82,12 @@
       <p id="join-error" class="error" role="alert" hidden></p>
     </form>
 
+    <details id="how" class="card how">
+      <summary><h2>How a call works</h2><span class="muted small">What happens before you see anyone</span></summary>
+      <ol id="how-steps" class="how-steps"></ol>
+      <p class="muted small">In a call, click any label in the stats panel or the path badge on a tile to see what it means.</p>
+    </details>
+
     <section class="card meetings" aria-labelledby="meetings-title">
       <h2 id="meetings-title">Active meetings <span id="meeting-count" class="pill mono">0</span></h2>
       <ul id="meetings"></ul>
@@ -95,7 +101,7 @@
   <main id="call" hidden>
     <div class="stage">
       <section id="grid" aria-label="Participants"></section>
-      <aside id="stats-panel" aria-label="Call stats" hidden></aside>
+      <ol id="feed" class="feed" aria-live="polite" aria-label="Call events"></ol>
     </div>
     <nav class="controls" aria-label="Call controls">
       <button id="mic" class="ctl" type="button" aria-pressed="true" aria-keyshortcuts="M" title="Mute / unmute (M)">
@@ -124,7 +130,8 @@
   <template id="tile-template">
     <figure class="tile">
       <video autoplay playsinline></video>
-      <div class="avatar" aria-hidden="true"><span class="initial"></span><span class="state">Connecting…</span></div>
+      <div class="avatar"><span class="initial" aria-hidden="true"></span><ol class="steps" aria-label="Connection steps"></ol><span class="state"></span></div>
+      <button class="path" type="button" hidden aria-expanded="false"></button>
       <figcaption><span class="dot"></span><span class="name"></span><svg class="muted-icon" aria-label="muted"><use href="#i-mic-off"/></svg></figcaption>
       <div class="hud" hidden></div>
     </figure>
@@ -134,8 +141,9 @@
     <div class="tile waiting">
       <div class="waiting-body">
         <span class="pulse" aria-hidden="true"></span>
-        <p><strong>Waiting for others</strong><br><span class="muted">Share the link and they'll land right here.</span></p>
+        <p><strong>Waiting for others</strong><br><span class="muted">Send them the link to join.</span></p>
         <button class="primary invite" type="button"><svg><use href="#i-link"/></svg>Copy invite link</button>
+        <p class="fact muted"></p>
       </div>
     </div>
   </template>

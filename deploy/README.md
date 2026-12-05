@@ -36,7 +36,7 @@ Run the printed command (it needs the LAN cert, see the main README), then open 
 ```sh
 cd /opt/rtpscope && git pull && systemctl restart rtpscope-call
 ```
-Re-run `DOMAIN=… deploy/setup.sh` if anything in `deploy/` or the dependencies changed.
+Re-run `DOMAIN=... deploy/setup.sh` if anything in `deploy/` or the dependencies changed.
 
 ## Moving from sslip.io to a real domain
 Point the new domain's A record at the server, wait for `dig +short` to show the IP, then re-run with the new name:
