@@ -71,7 +71,8 @@ test("verdict: fewer frames with nothing else wrong is the sender", () => {
   assert.deepEqual(pick(verdict({ recvFps: 18 })), ["sender", "warn", "fps 18 of 30"]);
   assert.equal(verdict({ recvFps: 10 }).tone, "bad");
   assert.deepEqual(pick(verdict({ recvFps: 1 })), ["sender", "warn", "camera off or paused"]);
-  assert.equal(verdict({ recvFps: 10 }, { ticks: 2, fps: 30, height: 720 }).kind, "ok", "no fps verdicts during warm-up");
+  const early = verdict({ recvFps: 10 }, { ticks: 2, fps: 30, height: 720 });
+  assert.equal(early.kind, "ok", "no fps verdicts during warm-up");
   const cpu = verdict({ limitation: "cpu" });
   assert.deepEqual([cpu.kind, cpu.dir], ["sender", "out"]);
 });
@@ -81,7 +82,8 @@ test("verdict: our ladder stepping down, or theirs, is adapting", () => {
   assert.deepEqual([down.kind, down.tone, down.culprit, down.dir], ["adapt", "warn", "bandwidth low · 480p", "out"]);
   assert.equal(verdict({ rung: 2, rungName: "360p", reason: "packet loss (already lowest)" }).tone, "bad");
   assert.equal(verdict({ rung: 1, rungName: "480p", reason: "holding (2/5 good)" }).kind, "adapt");
-  assert.equal(verdict({ strategy: "S1", rung: "", rungName: "browser", reason: "browser decides", limitation: "bandwidth" }).kind, "adapt");
+  const s1 = { strategy: "S1", rung: "", rungName: "browser", reason: "browser decides", limitation: "bandwidth" };
+  assert.equal(verdict(s1).kind, "adapt");
   assert.deepEqual(pick(verdict({ recvHeight: 360 })), ["adapt", "warn", "they send 360p"]);
 });
 
@@ -103,7 +105,12 @@ test("grade: thresholds per metric", () => {
 
 test("updateBase tracks peak fps (capped at 30) and height", () => {
   let base = {};
-  for (const r of [{ recvFps: 24, recvHeight: 360 }, { recvFps: 31, recvHeight: 720 }, { recvFps: 10, recvHeight: 360 }])
+  const rows = [
+    { recvFps: 24, recvHeight: 360 },
+    { recvFps: 31, recvHeight: 720 },
+    { recvFps: 10, recvHeight: 360 },
+  ];
+  for (const r of rows)
     base = updateBase(base, r);
   assert.deepEqual(base, { ticks: 3, fps: 30, height: 720 });
 });

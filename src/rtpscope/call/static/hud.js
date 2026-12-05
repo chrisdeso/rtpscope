@@ -15,7 +15,6 @@ export function hudText(row) {
   ].join("\n");
 }
 
-// [warn above, bad above]
 export const LIMITS = {
   lossPct: [1, 5],
   jitterMs: [30, 60],
@@ -70,6 +69,8 @@ export function updateBase(base = {}, row = {}) {
   };
 }
 
+const kbps = (v) => (num(v) != null ? v / 1000 : null);
+const pct = (v) => (num(v) != null ? v * 100 : null);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const worst = (tones) => TONES[Math.max(...tones.map((t) => TONES.indexOf(t)))];
 
@@ -95,38 +96,82 @@ export function diagnose(row = {}, base = {}) {
 
   if (lossy) {
     const froze = freezes ? ` + ${plural(freezes, "freeze")}` : "";
-    add("wire", freezes ? "bad" : g("lossPct", loss), `loss ${loss.toFixed(1)}%${froze}`,
-      `${loss.toFixed(1)}% of their video packets never arrived`);
+    add(
+      "wire",
+      freezes ? "bad" : g("lossPct", loss),
+      `loss ${loss.toFixed(1)}%${froze}`,
+      `${loss.toFixed(1)}% of their video packets never arrived`,
+    );
   }
   if (bad("jitterMs", jitter))
     add("wire", g("jitterMs", jitter), `jitter ${Math.round(jitter)} ms`, "their packets arrive unevenly");
   if (bad("latencyMs", latency))
-    add("wire", g("latencyMs", latency), `delay ~${Math.round(latency)} ms`, "one-way delay estimate: rtt/2 + jitter buffer");
+    add(
+      "wire",
+      g("latencyMs", latency),
+      `delay ~${Math.round(latency)} ms`,
+      "one-way delay estimate: rtt/2 + jitter buffer",
+    );
 
-  if (freezes && !lossy) add("pixel", "bad", plural(freezes, "freeze"), "video froze with no packet loss: the decode/render side");
+  if (freezes && !lossy)
+    add("pixel", "bad", plural(freezes, "freeze"), "video froze with no packet loss: the decode/render side");
   if (dropped && !lossy)
-    add("pixel", g("dropped", dropped), `dropped ${plural(dropped, "frame")}`, "frames arrived but were dropped before display");
+    add(
+      "pixel",
+      g("dropped", dropped),
+      `dropped ${plural(dropped, "frame")}`,
+      "frames arrived but were dropped before display",
+    );
   if (bad("psnr", psnr) && !lossy && !smaller && warm && height >= FULL_HEIGHT)
-    add("pixel", g("psnr", psnr), `quality ${psnr.toFixed(1)} dB`, "PSNR-lite on the test pattern fell at full resolution");
+    add(
+      "pixel",
+      g("psnr", psnr),
+      `quality ${psnr.toFixed(1)} dB`,
+      "PSNR-lite on the test pattern fell at full resolution",
+    );
 
   if (bad("lossPct", outLoss))
-    add("wire", g("lossPct", outLoss), `loss ${outLoss.toFixed(1)}%`, `they lost ${outLoss.toFixed(1)}% of your video (RTCP)`, "out");
+    add(
+      "wire",
+      g("lossPct", outLoss),
+      `loss ${outLoss.toFixed(1)}%`,
+      `they lost ${outLoss.toFixed(1)}% of your video (RTCP)`,
+      "out",
+    );
   if (row.limitation === "cpu")
     add("sender", "warn", "your encoder CPU", "your encoder is CPU-limited (qualityLimitationReason=cpu)", "out");
   const stepped = /bandwidth|loss|delay/.test(reason);
   if (stepped)
-    add("adapt", reason.includes("lowest") ? "bad" : "warn", `${reason} · ${row.rungName}`,
-      `your ${row.strategy} ladder stepped down`, "out");
+    add(
+      "adapt",
+      reason.includes("lowest") ? "bad" : "warn",
+      `${reason} · ${row.rungName}`,
+      `your ${row.strategy} ladder stepped down`,
+      "out",
+    );
   else if (row.limitation === "bandwidth")
-    add("adapt", "warn", `bandwidth · ${fmt(row.sendHeight)}p`, "the browser lowered your send quality (qualityLimitationReason=bandwidth)", "out");
+    add(
+      "adapt",
+      "warn",
+      `bandwidth · ${fmt(row.sendHeight)}p`,
+      "the browser lowered your send quality (qualityLimitationReason=bandwidth)",
+      "out",
+    );
 
   if (bad("fps", fps) && !lossy && !dropped) {
-    if (fps <= 2) add("sender", "warn", "camera off or paused", "they send almost no frames and the network looks fine");
-    else add("sender", g("fps", fps), `fps ${Math.round(fps)} of ${Math.round(base.fps)}`,
-      "they send fewer frames while the network and your decoder look fine");
+    if (fps <= 2)
+      add("sender", "warn", "camera off or paused", "they send almost no frames and the network looks fine");
+    else
+      add(
+        "sender",
+        g("fps", fps),
+        `fps ${Math.round(fps)} of ${Math.round(base.fps)}`,
+        "they send fewer frames while the network and your decoder look fine",
+      );
   }
   if (smaller) add("adapt", "warn", `they send ${height}p`, `down from ${base.height}p, their side stepped down`);
-  if (num(row.rung) > 0 && !stepped) add("adapt", "warn", `${reason} · ${row.rungName}`, `your ${row.strategy} ladder is below the top rung`, "out");
+  if (num(row.rung) > 0 && !stepped)
+    add("adapt", "warn", `${reason} · ${row.rungName}`, `your ${row.strategy} ladder is below the top rung`, "out");
 
   if (found.length) return { ...found[0], ...KINDS[found[0].kind], tone: worst(found.map((f) => f.tone)), found };
   const idle = fps == null && height == null && num(row.sendBitrate) == null;
@@ -145,14 +190,27 @@ const METRICS = [
   { key: "lossPct", label: "loss", unit: "%", digits: 1, get: (r) => num(r.recvLossPct), floor: 5 },
   { key: "jitterMs", label: "jitter", unit: "ms", get: (r) => num(r.jitterMs), floor: 60 },
   { key: "latencyMs", label: "delay", unit: "ms", get: (r) => num(r.latencyMs), floor: 300, more: true },
-  { key: "psnr", label: "quality", unit: "dB", digits: 1, get: (r) => (num(r.psnr) >= PSNR_MIN ? num(r.psnr) : null), floor: 45, more: true },
+  {
+    key: "psnr",
+    label: "quality",
+    unit: "dB",
+    digits: 1,
+    get: (r) => (num(r.psnr) >= PSNR_MIN ? num(r.psnr) : null),
+    floor: 45,
+    more: true,
+  },
 ];
 
 const DETAILS = [
   ["From them", [
     ["resolution", (r) => (r.recvHeight != null ? `${r.recvHeight}p` : "-")],
     ["rtt", (r) => `${fmt(r.rttMs)} ms`, (r, b) => grade("rttMs", r.rttMs, b), "rttMs"],
-    ["jitter buffer", (r) => `${fmt(r.jitterBufferMs)} ms`, (r, b) => grade("bufferMs", r.jitterBufferMs, b), "bufferMs"],
+    [
+      "jitter buffer",
+      (r) => `${fmt(r.jitterBufferMs)} ms`,
+      (r, b) => grade("bufferMs", r.jitterBufferMs, b),
+      "bufferMs",
+    ],
     ["freezes / dropped, total", (r) => `${fmt(r.freezeCount)} / ${fmt(r.framesDropped)}`, null, "freezes"],
     ["a/v offset", (r) => `${fmt(r.avSyncMs)} ms`, (r, b) => grade("avSyncMs", r.avSyncMs, b), "avSyncMs"],
     ["audio jitter / loss", (r) => `${fmt(r.audioJitterMs)} ms / ${fmt(r.audioLossPct, 1)}%`, null, "audio"],
@@ -160,10 +218,13 @@ const DETAILS = [
   ]],
   ["From you", [
     ["ladder", (r) => `${r.strategy ?? "-"} · ${r.rungName ?? "-"} · ${r.reason ?? "-"}`, null, "ladder"],
-    ["sending", (r) => `${fmt(num(r.sendBitrate) != null ? r.sendBitrate / 1000 : null)} kb/s · ${fmt(r.sendHeight)}p · ${fmt(r.sendFps)} fps`],
-    ["bandwidth estimate", (r) => `${fmt(num(r.estimate) != null ? r.estimate / 1000 : null)} kb/s`, null, "estimate"],
+    [
+      "sending",
+      (r) => `${fmt(kbps(r.sendBitrate))} kb/s · ${fmt(r.sendHeight)}p · ${fmt(r.sendFps)} fps`,
+    ],
+    ["bandwidth estimate", (r) => `${fmt(kbps(r.estimate))} kb/s`, null, "estimate"],
     ["limited by", (r) => r.limitation || "-", null, "limitation"],
-    ["loss (their report)", (r) => `${fmt(num(r.loss) != null ? r.loss * 100 : null, 1)}%`, (r, b) => grade("lossPct", num(r.loss) != null ? r.loss * 100 : null, b), "outLoss"],
+    ["loss (their report)", (r) => `${fmt(pct(r.loss), 1)}%`, (r, b) => grade("lossPct", pct(r.loss), b), "outLoss"],
   ]],
 ];
 
@@ -282,7 +343,22 @@ function build(el) {
   };
   el.addEventListener("click", onExplain);
   el.append(head, culprit, metrics, more, details);
-  const panel = { state, verdict, kind, path, strat, bars, rung, ladder, culprit, culpritText, dir, cells, findings, rows };
+  const panel = {
+    state,
+    verdict,
+    kind,
+    path,
+    strat,
+    bars,
+    rung,
+    ladder,
+    culprit,
+    culpritText,
+    dir,
+    cells,
+    findings,
+    rows,
+  };
   panels.set(el, panel);
   return panel;
 }
