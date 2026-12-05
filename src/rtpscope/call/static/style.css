@@ -12,6 +12,8 @@
   --accent-soft: rgb(29 134 87 / 12%);
   --warn: #a86a12;
   --bad: #c4352c;
+  --pk-out: #1d8657;
+  --pk-in: #3a6fc4;
   --bad-ink: #ffffff;
   --stage: #ecebe6;
   --tile: #1c1d20;
@@ -58,6 +60,8 @@
     --accent-soft: rgb(63 207 142 / 14%);
     --warn: #e0a43a;
     --bad: #f0645c;
+    --pk-out: #3fcf8e;
+    --pk-in: #6aa7ff;
     --bad-ink: #1a0505;
     --stage: #0c0d0f;
     --tile: #1a1b1e;
@@ -78,6 +82,8 @@
   --accent-soft: rgb(63 207 142 / 14%);
   --warn: #e0a43a;
   --bad: #f0645c;
+  --pk-out: #3fcf8e;
+  --pk-in: #6aa7ff;
   --bad-ink: #1a0505;
   --stage: #0c0d0f;
   --tile: #1a1b1e;
@@ -291,7 +297,11 @@ form[aria-busy="true"] .spinner { display: inline-block; }
 
 #call { display: flex; flex-direction: column; background: var(--stage); }
 .stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.packets { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.packets[hidden] { display: none; }
 #grid {
+  position: relative;
+  z-index: 1;
   --tile-w: 320px;
   flex: 1;
   min-width: 0;

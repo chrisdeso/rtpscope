@@ -27,6 +27,7 @@ export function readStats(report, prev = null) {
   const out = all.find((s) => s.type === "outbound-rtp" && s.kind === "video");
   const inb = all.find((s) => s.type === "inbound-rtp" && s.kind === "video");
   const audioIn = all.find((s) => s.type === "inbound-rtp" && s.kind === "audio");
+  const audioOut = all.find((s) => s.type === "outbound-rtp" && s.kind === "audio");
   const remoteIn = all.find((s) => s.type === "remote-inbound-rtp" && s.kind === "video");
   const transport = all.find((s) => s.type === "transport");
   const pair =
@@ -58,6 +59,9 @@ export function readStats(report, prev = null) {
     freezeCount: inb?.freezeCount ?? null,
     videoLost: inb?.packetsLost ?? null,
     videoPackets: inb?.packetsReceived ?? null,
+    videoSent: out?.packetsSent ?? null,
+    audioSent: audioOut?.packetsSent ?? null,
+    retxSent: out?.retransmittedPacketsSent ?? null,
     jitterMs: inb?.jitter != null ? inb.jitter * 1000 : null,
     jbDelay: inb?.jitterBufferDelay ?? null,
     jbCount: inb?.jitterBufferEmittedCount ?? null,

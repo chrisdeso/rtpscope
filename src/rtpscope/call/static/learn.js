@@ -140,6 +140,7 @@ export const FACTS = [
   "Your video is cut into packets of about 1,200 bytes. At 720p that is around 125 packets per second to each person.",
   "Receivers send feedback over RTCP many times a second. The sender uses it to estimate how much bandwidth it has.",
   "Press S to show or hide the numbers on each tile. Click any label in them to see what it measures.",
+  "The dots behind the tiles are your real packets: one dot per 4 video or 5 audio packets. Red ones were lost and amber ones were resent. Press P to hide them.",
 ];
 
 export const CONNECT_STEPS = [
