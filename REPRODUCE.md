@@ -1,8 +1,8 @@
-# Reproducing the results
+# Reproducing our results
 
-Everything below runs without sudo on Linux with Python 3.11+ and Node 18+.
+Tested on Linux with Python 3.12 and Node 22. Nothing here needs sudo.
 
-## 1. Install
+## Install
 
 ```sh
 cd rtpscope
@@ -10,50 +10,62 @@ python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
 
-`pyproject.toml` pins `cryptography` below 51. Version 51 breaks aiortc's DTLS handshake in the
-python receiver, so the receiver test fails and `--rx` runs get no media.
+Note: `cryptography` is pinned below 51 in `pyproject.toml`. 51 broke aiortc for us
+(the Python receiver never got media).
 
-## 2. Tests
+## Tests
 
 ```sh
-.venv/bin/python -m pytest -q        # 75 passed, 1 skipped (browser e2e, opt-in)
-node --test tests/*.mjs              # 39 passed
+.venv/bin/python -m pytest -q     # 75 passed, 1 skipped
+node --test tests/*.mjs           # 39 passed
 ```
 
-## 3. Rebuild the tables and figures from the raw data
+The skipped test is the browser end-to-end one. Set `RTPSCOPE_E2E=1` to run it.
 
-The raw per-second stats behind `results/` are in `runs/`:
+## Rebuild the tables and plots
 
-| results/ | raw data in runs/ | command |
-|---|---|---|
-| `bw-1/`, `bw-2/`, `bw-3/` | `final-bw-1`, `final-bw-2`, `final-bw-3` | `.venv/bin/python scripts/analyze.py runs/final-bw-1` (same for 2, 3) |
-| `delay/`, `jitter/`, `loss/` | `final-delay`, `final-jitter`, `final-loss` | `.venv/bin/python scripts/analyze.py runs/final-delay` |
-| `rx-bw/`, `rx-jitter/`, `rx-loss/` | `final-rx-bw`, `final-rx-jitter`, `final-rx-loss` | `.venv/bin/python scripts/analyze.py runs/final-rx-bw` |
-| `bw-n3.md` | the three bw runs | `.venv/bin/python scripts/aggregate.py runs/final-bw-1 runs/final-bw-2 runs/final-bw-3 --out bw-n3.md` |
-| `testbed-delay-jitter/` | `harrison/20261129-125307-delay-jitter` | `.venv/bin/python -m rtpscope.testbed.analyze runs/harrison/20261129-125307-delay-jitter` |
-| `architecture.png` | none | `.venv/bin/python scripts/architecture.py` |
-
-`analyze.py` writes `summary.md` and `timeline.png` into the run folder. Compare with
-the copy in `results/`, for example `diff runs/final-bw-1/summary.md results/bw-1/summary.md`.
-The output matches the shipped files byte for byte.
-
-`final-bw-2/S0` is the rerun from `final-bw-2b` (the first attempt stopped when the laptop slept).
-
-## 4. Run the call app
+The raw stats from our final runs are in `runs/final-*`. To rebuild one:
 
 ```sh
-.venv/bin/python -m rtpscope.call.server      # open http://localhost:8087 in two tabs, same room
+.venv/bin/python scripts/analyze.py runs/final-bw-1
+diff runs/final-bw-1/summary.md results/bw-1/summary.md   # should print nothing
 ```
 
-Tick "Send a test pattern instead of my camera" if there is no camera.
+Same for `final-bw-2`, `final-bw-3`, `final-delay`, `final-jitter`, `final-loss`,
+`final-rx-bw`, `final-rx-jitter` and `final-rx-loss`.
 
-## 5. Record a new experiment (optional, needs Chromium)
+The three-run bandwidth table (`results/bw-n3.md`):
 
 ```sh
-npx playwright install chromium     # or a system chromium on PATH, or CHROME=/path/to/chrome
-.venv/bin/python scripts/run_eval.py S2 --profile bw --out runs/new-bw   # about 2.5 min
+.venv/bin/python scripts/aggregate.py runs/final-bw-1 runs/final-bw-2 runs/final-bw-3 --out bw-n3.md
+```
+
+The test bed fault-attribution run (`results/testbed-delay-jitter/`):
+
+```sh
+.venv/bin/python -m rtpscope.testbed.analyze runs/harrison/20261129-125307-delay-jitter
+```
+
+`final-bw-2/S0` was redone because the laptop went to sleep during the first try
+(that one is `final-bw-2b`).
+
+## Run the call
+
+```sh
+.venv/bin/python -m rtpscope.call.server
+```
+
+Open http://localhost:8087 in two tabs and join the same room. If you don't have a
+camera, tick "Send a test pattern instead of my camera".
+
+## Record a new run (optional)
+
+Needs Chromium (`npx playwright install chromium`, or set `CHROME=/path/to/chrome`).
+
+```sh
+.venv/bin/python scripts/run_eval.py S2 --profile bw --out runs/new-bw   # ~2.5 min
 .venv/bin/python scripts/analyze.py runs/new-bw
 ```
 
-It runs inside `unshare -rn`, so `tc` works without sudo. New runs give similar numbers,
-not identical ones, since the browsers' congestion control reacts to timing.
+The script runs itself inside `unshare -rn`, so `tc` works without root. Expect numbers
+close to ours but not identical; Chrome's congestion control is timing-dependent.
