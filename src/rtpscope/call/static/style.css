@@ -356,8 +356,18 @@ form[aria-busy="true"] .spinner { display: inline-block; }
 .steps li.now { color: #f2f2f0; }
 .steps li.now::before { border-color: var(--warn); background: var(--warn); animation: blink 1.2s ease-in-out infinite; }
 .tile.local .steps, .tile.failed .steps, .tile:not(.local) .avatar:has(.state:not(:empty)) .steps { display: none; }
-@container (max-height: 180px) { .steps { display: none; } }
-.tile { container-type: size; }
+/* not a container query: size containment on the tile blanks its <video> on iOS Safari */
+#grid.small-tiles .steps { display: none; }
+
+.tap-play {
+  position: absolute; inset: 0; z-index: 4;
+  display: none; place-items: center;
+  border: 0; border-radius: 0;
+  background: rgb(10 10 12 / 55%);
+  color: #f2f2f0;
+  font-size: var(--fs-sm);
+}
+.tile.needs-tap .tap-play { display: grid; }
 
 .path {
   position: absolute; left: 10px; top: 10px; z-index: 2;
