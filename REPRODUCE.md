@@ -13,15 +13,6 @@ python3 -m venv .venv
 Note: `cryptography` is pinned below 51 in `pyproject.toml`. 51 broke aiortc for us
 (the Python receiver never got media).
 
-## Tests
-
-```sh
-.venv/bin/python -m pytest -q     # 75 passed, 1 skipped
-node --test tests/*.mjs           # 39 passed
-```
-
-The skipped test is the browser end-to-end one. Set `RTPSCOPE_E2E=1` to run it.
-
 ## Rebuild the tables and plots
 
 The raw stats from our final runs are in `runs/final-*`. To rebuild one:
