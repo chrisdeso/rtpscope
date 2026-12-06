@@ -430,6 +430,7 @@ function showCall(room) {
   $("room-pill").textContent = `${room}${RELAY_ONLY ? " · relay only" : ""}`;
   $("room-pill").title = `room ${room}`;
   $("room-pill").hidden = false;
+  $("call-title").textContent = `Call in room ${room}`;
   document.title = `${room} · rtpscope call`;
   setBusy(false);
   startClock();
@@ -443,7 +444,8 @@ function setConn(state) {
   $("conn").className = `dot ${state}`;
   $("conn").title = `server: ${state || "offline"}`;
   $("conn-label").textContent = CONN_LABEL[state] ?? "offline";
-  $("conn").parentElement.hidden = !state;
+  // A working server connection is the normal state, so only show the others.
+  $("conn").parentElement.hidden = !state || state === "open";
 }
 
 let joining = false;
@@ -568,7 +570,7 @@ function meetingRow(meeting) {
   const button = el("button", full ? "" : "primary", full ? "Full" : "Join");
   button.disabled = full;
   button.onclick = () => pickMeeting(meeting.room);
-  row.append(el("span", "live"), info, button);
+  row.append(info, button);
   return row;
 }
 
