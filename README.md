@@ -136,6 +136,8 @@ S3 the ladder plus a rising-delay rule (RTT). Code: `src/rtpscope/call/static/ad
 (PSNR-lite on the test pattern's color bars). Every remote tile shows the live rung, the verdict and
 the numbers (`hud.js`, toggled with the Stats button or S).
 
+The raw data behind `results/` ships in `runs/final-*` in the submission zip. `REPRODUCE.md` maps each results folder to its data and the command that rebuilds it.
+
 Reproduce the results (Linux, no sudo: runs in a private network namespace with `tc`):
 
 ```sh
