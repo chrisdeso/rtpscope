@@ -1,5 +1,8 @@
 # Reproducing our results
 
+This zip only has what you need to run the code and rebuild our results. The tests,
+CI, deploy scripts and team docs are in the GitHub repo (see `REPO_URL.txt`).
+
 Needs Linux, Python 3.11 or newer and Node 22 or newer. Nothing here needs sudo.
 
 ## Install
@@ -37,8 +40,8 @@ The test bed fault-attribution run (`results/testbed-delay-jitter/`):
 .venv/bin/python -m rtpscope.testbed.analyze runs/harrison/20261129-125307-delay-jitter
 ```
 
-`final-bw-2/S0` was redone because the laptop went to sleep during the first try
-(that one is `final-bw-2b`).
+`final-bw-2/S0` is a rerun. The laptop went to sleep during the first try, and we
+threw that run out.
 
 ## Run the call
 
