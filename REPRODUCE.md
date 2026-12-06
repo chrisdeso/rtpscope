@@ -1,6 +1,6 @@
 # Reproducing our results
 
-Tested on Linux with Python 3.12 and Node 22. Nothing here needs sudo.
+Needs Linux, Python 3.11 or newer and Node 22 or newer. Nothing here needs sudo.
 
 ## Install
 
