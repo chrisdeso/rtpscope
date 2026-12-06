@@ -121,9 +121,9 @@ fi
 echo "--> check"
 sleep 2
 if ! curl -fsS http://127.0.0.1:8087/health; then
-  echo "call server isn't answering --> journalctl -u rtpscope-call -n 50" >&2
+  echo "call server isn't answering, see: journalctl -u rtpscope-call -n 50" >&2
   exit 1
 fi
 echo
-echo "done --> https://$DOMAIN  (the first load can take ~30 s while caddy gets the cert)"
+echo "done: https://$DOMAIN  (the first load can take ~30 s while caddy gets the cert)"
 echo "relay check: https://$DOMAIN/?room=test&relay=1 on two devices"

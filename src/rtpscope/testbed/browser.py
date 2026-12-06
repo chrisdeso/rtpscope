@@ -62,7 +62,7 @@ def chrome_flags(user_data_dir: str, headless: bool = True) -> list[str]:
         "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows",
         # real host ips in candidates instead of .local names --> no mdns needed, and the
-        # candidate pair in the csv says which address the media actually used
+        # candidate pair in the csv shows which address the media used
         "--disable-features=WebRtcHideLocalIpsWithMdns",
         "--disable-dev-shm-usage",
     ]
@@ -149,8 +149,6 @@ class Chrome:
         self.console: list[str] = []
         self.proc: _Process | None = None
 
-    # ---- process
-
     def start(self) -> "Chrome":
         import fcntl  # posix only --> imported here so the module still loads on windows
 
@@ -215,8 +213,6 @@ class Chrome:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
-
-    # ---- protocol
 
     def _read_loop(self) -> None:
         buffer = b""

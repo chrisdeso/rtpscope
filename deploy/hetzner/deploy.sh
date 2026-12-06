@@ -3,14 +3,14 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-deploy.sh --> push the committed code to a hetzner vps and (re)run setup.sh there, from your laptop
+Push the committed code from your laptop to a Hetzner VPS and run setup.sh there.
 
   deploy/hetzner/deploy.sh <ssh-host> <domain> [--turn] [--git] [--dry-run]
 
   <ssh-host>  anything ssh accepts: root@203.0.113.7, or an alias from ~/.ssh/config
   <domain>    the name whose DNS A record points at that server (or <ip-with-dashes>.sslip.io)
   --turn      also install + configure coturn (STUN/TURN relay, opens 3478 + 49160-49260/udp).
-              recommended for the class demo: without it, calls behind strict NATs can fail
+              recommended for the class demo; without it, calls behind strict NATs can fail
   --git       let the server `git clone` BRANCH from github instead of uploading this checkout
               (only works once the branch is pushed)
   --dry-run   print every command instead of running it; touches nothing, needs no server
@@ -61,7 +61,7 @@ if [[ $DRY == 1 ]]; then
   echo "[dry-run] dig +short A $DOMAIN       # must include the server's public ipv4"
   SUDO="sudo -n"
 else
-  ssh_ -o BatchMode=yes true || { echo "can't ssh to $HOST (key loaded? ssh-add ~/.ssh/hetzner)" >&2; exit 1; }
+  ssh_ -o BatchMode=yes true || { echo "can't ssh to $HOST (load the key first: ssh-add ~/.ssh/hetzner)" >&2; exit 1; }
   if [[ "$(ssh_ id -u)" == 0 ]]; then
     SUDO=""
   elif ssh_ sudo -n true 2>/dev/null; then

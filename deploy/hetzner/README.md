@@ -119,7 +119,7 @@ TURN over TLS is not set up. Networks that only allow outbound 443/tcp need `tur
 ## Update, logs, undo
 
 ```sh
-# new code on the branch --> pull, reinstall, restart (keeps the secret)
+# new code on the branch: pull, reinstall, restart (keeps the secret)
 DOMAIN=call.example.com /opt/rtpscope/deploy/hetzner/setup.sh
 journalctl -u rtpscope-call -f   # joins / leaves
 journalctl -u coturn -f          # TURN allocations, 401/403s

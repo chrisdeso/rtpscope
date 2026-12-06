@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 
 IP="${1:-$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')}"
 PORT="${PORT:-8087}"
-[[ -n "$IP" ]] || { echo "no lan ip found, are you on the hotspot? pass it: deploy/demo.sh <lan-ip>" >&2; exit 1; }
+[[ -n "$IP" ]] || { echo "no lan ip found; join the hotspot or pass it: deploy/demo.sh <lan-ip>" >&2; exit 1; }
 if ss -Hltn "sport = :$PORT" | grep -q .; then
-  echo "port $PORT is already in use (another demo.sh / call server running?), stop it or set PORT=..." >&2
+  echo "port $PORT is already in use (likely another demo.sh or call server); stop it or set PORT=..." >&2
   exit 1
 fi
 
@@ -29,7 +29,7 @@ trap 'docker stop rtpscope-turn >/dev/null 2>&1 || true' EXIT
 
 if systemctl is-active -q ufw 2>/dev/null; then
   NET="$(ip -4 route | awk -v ip="$IP" '/scope link/ && $0 ~ "src "ip"( |$)" {print $1; exit}')"
-  echo "ufw is active, if devices can't load the page or connect, run once:"
+  echo "ufw is active; if devices can't load the page or connect, run once:"
   echo "  sudo ufw allow from $NET to any port $PORT proto tcp"
   echo "  sudo ufw allow from $NET to any port 3478"
   echo "  sudo ufw allow from $NET to any port 49160:49260 proto udp"

@@ -22,8 +22,6 @@ from rtpscope.testbed.netem import (
     setup_commands,
 )
 
-# ---- fake network
-
 
 def test_netem_args():
     assert Impairment().netem_args() == ["delay", "0ms"]
@@ -129,9 +127,6 @@ def test_netem_cli(capsys):
     assert "netem delay 20ms loss 5%" in capsys.readouterr().out
 
 
-# ---- scenarios
-
-
 def test_builtin_scenarios_start_and_end_clean():
     for name, scenario in SCENARIOS.items():
         assert scenario.steps[0].name == "clean", name
@@ -192,9 +187,6 @@ def test_load_scenario(tmp_path):
         load_scenario(str(path))
 
 
-# ---- stats
-
-
 def sample(now, video_bytes, video_packets, lost, pair="CP1"):
     """what COLLECT_JS returns, trimmed to what matters."""
     return {
@@ -244,7 +236,7 @@ def test_rows_from_sample():
     assert inbound["net_step"] == "lossy-5"
     assert rows["outbound-rtp"]["quality_limitation_reason"] == "bandwidth"
     assert rows["remote-inbound-rtp"]["rtt_ms"] == 42.5
-    # only the pair the transport actually uses, with its candidates spelled out
+    # only the pair the transport uses, with its candidates spelled out
     pair = rows["candidate-pair"]
     assert pair["id"] == "CP1"
     assert (pair["local_candidate_type"], pair["remote_candidate_type"], pair["protocol"]) == (
@@ -296,9 +288,6 @@ def test_hook_js_is_wired():
     assert "collect()" in stats.COLLECT_JS and "states()" in stats.STATES_JS
 
 
-# ---- runner bits that don't need a browser
-
-
 def test_summarize(tmp_path):
     path = tmp_path / "stats.csv"
     with path.open("w", newline="") as f:
@@ -338,7 +327,7 @@ def test_run_rejects_bad_args(tmp_path, capsys):
     assert run.main(["--scenario", "nope", "--no-netem", "--out", str(tmp_path)]) == 1
 
 
-# ---- the real thing: call server + 2 chromes, ~10 s. opt in, it needs chrome + aiohttp
+# end to end: call server + 2 chromes, ~10 s. opt-in, needs chrome + aiohttp
 
 
 def _have_chrome():

@@ -22,8 +22,6 @@ from pathlib import Path
 
 import pandas as pd
 
-# ---- the rules
-
 THRESHOLDS = {
     # ignore the first seconds: the bandwidth estimator is still ramping up
     "warmup_s": 6.0,
@@ -64,9 +62,6 @@ SHORT = {
 }
 
 
-# ---- loading
-
-
 @dataclass
 class Run:
     path: Path
@@ -101,9 +96,6 @@ def latest_run(root: Path) -> Path:
     if not runs:
         raise FileNotFoundError(f"no runs with a stats.csv under {root}")
     return runs[-1]
-
-
-# ---- one row per video stream per tick
 
 
 def _per_tick(df: pd.DataFrame, interval: float) -> pd.DataFrame:
@@ -181,9 +173,6 @@ def build_timeline(run: Run) -> pd.DataFrame:
     ]  # fmt: skip
     out = pd.concat(frames).reset_index(drop=True)
     return out.reindex(columns=cols)
-
-
-# ---- baseline, drops, blame
 
 
 def baseline(stream: pd.DataFrame, run: Run) -> dict[str, float]:
@@ -336,7 +325,7 @@ def find_faults(timeline: pd.DataFrame, run: Run) -> pd.DataFrame:
                 prev.append(tick)
             else:
                 events.append([tick])
-        # a one-tick event wedged against a neighbour is noise in the cause, not a new drop
+        # a one-tick event right next to another one is cause noise: fold it into its neighbour
         merged: list[list[tuple[int, list[str], str | None]]] = []
         for event in events:
             if merged and len(event) == 1 and event[0][0] - merged[-1][-1][0] <= 2:
@@ -395,7 +384,7 @@ def find_faults(timeline: pd.DataFrame, run: Run) -> pd.DataFrame:
 
 
 def _worst(span: pd.DataFrame, base: dict[str, float]) -> str:
-    """only the metrics that actually got worse, baseline -> worst value."""
+    """only the metrics that got worse, baseline -> worst value."""
     th = THRESHOLDS
     parts = []
     fps = span["fps"].min()
@@ -432,9 +421,7 @@ def summarize_steps(timeline: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values(["_order", "stream"]).drop(columns="_order").round(2)
 
 
-# ---- plot
-
-# validated categorical order (dataviz palette slots 1-4), one per stream, fixed
+# dataviz palette slots 1-4, one fixed color per stream
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e6e5e0", "#fcfcfb"
 FAULT = "#d03b3b"  # status: critical
@@ -579,9 +566,6 @@ def plot_timeline(timeline: pd.DataFrame, faults: pd.DataFrame, run: Run, out: P
     fig.savefig(path, dpi=160, facecolor=SURFACE)
     plt.close(fig)
     return path
-
-
-# ---- output
 
 
 def to_markdown(df: pd.DataFrame) -> str:

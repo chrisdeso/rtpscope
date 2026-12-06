@@ -27,8 +27,6 @@ from rtpscope.receiver.sync import NTP_UNIX, SenderClock, ntp_to_unix
 from rtpscope.receiver.testsource import BeepAudioTrack, PatternVideoTrack
 from rtpscope.receiver.testsource import SenderClock as PatternClock
 
-# ---- test pattern
-
 
 def test_barcode_round_trip():
     ms = 1_762_871_234_567
@@ -84,9 +82,6 @@ def test_beep_onset_is_sample_accurate():
         found += detector.feed(mono[i : i + 480], 100.0 + i / rate)
     assert len(found) == 1
     assert abs(found[0] - (100.0 + onset)) < 0.002
-
-
-# ---- jitter buffer
 
 
 def test_target_tracks_jitter():
@@ -146,9 +141,6 @@ def test_sample_queue_follows_clock():
     assert 5960 + 480 < q.cursor < 5960 + 300 + 480
 
 
-# ---- sync
-
-
 def test_sender_clock_maps_rtp_to_sender_time():
     clock = SenderClock()
     assert clock.media_time(4800, fractions.Fraction(1, 48000)) == (0.1, False)
@@ -164,7 +156,7 @@ def test_sender_clock_maps_rtp_to_sender_time():
     assert abs(t - (unix - 0.2)) < 1e-6
 
 
-# ---- whole thing: a python "browser" sends the pattern, the receiver joins through the server
+# end to end: a python "browser" sends the pattern, the receiver joins through the server
 
 
 async def _pattern_sender(server_url, room):

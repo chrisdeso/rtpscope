@@ -9,14 +9,14 @@ dist/
 .coverage
 htmlcov/
 
-# secrets --> never commit real values, copy the .example and fill it in
+# secrets: copy the .example and fill it in
 .env
 .env.*
 *.env
 !.env.example
 !*.env.example
 
-# tls certs for lan https --> generate them, see the readme
+# tls certs for lan https, see the README
 *.pem
 *.key
 *.crt

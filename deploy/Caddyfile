@@ -1,5 +1,5 @@
-# Caddyfile --> https for the call page + websocket, cert comes from let's encrypt on its own
-# setup.sh swaps __DOMAIN__ and copies this to /etc/caddy/Caddyfile
+# setup.sh fills in __DOMAIN__ and copies this to /etc/caddy/Caddyfile.
+# Caddy gets the Let's Encrypt cert by itself.
 __DOMAIN__ {
 	encode gzip
 	reverse_proxy 127.0.0.1:8087

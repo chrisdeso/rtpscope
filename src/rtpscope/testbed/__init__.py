@@ -1,4 +1,5 @@
-"""testbed + measurement: the fake network, the stats logger and the experiment runner.
+"""testbed: fake network (netem), headless chrome driver, stats logger, experiment runner and
+run analysis.
 
-Standard library only, so it runs anywhere the call server runs.
+Everything except analyze.py uses only the standard library.
 """

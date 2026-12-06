@@ -64,7 +64,7 @@ async def list_rooms(request):
 
 
 async def health(request):
-    return web.Response(text="This message indicates the server is up")
+    return web.Response(text="rtpscope call server is up")
 
 
 async def send(peer, message):

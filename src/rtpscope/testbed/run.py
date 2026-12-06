@@ -7,7 +7,7 @@
 #
 # output: runs/<time>-<scenario>/
 #   stats.csv    every browser's stats, one row per stream per second (see stats.COLUMNS)
-#   network.csv  when each impairment step actually went on
+#   network.csv  when each impairment step was applied
 #   meta.json    scenario, settings, versions, row counts
 #   server.log, chrome-<side>.log
 import argparse

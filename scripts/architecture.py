@@ -21,7 +21,7 @@ BOXES = {
         "getStats: fps, freezes, jitter,",
         "  loss, playout A/V offset",
         "(B also sends to A: mesh,",
-        "  up to 4 people per room)",
+        "  up to 10 people per room)",
     ]),
     "rx": (11.3, 0.3, 4.4, 3.4, "Python receiver (aiortc)", [
         "own jitter buffer (p95 spread)",

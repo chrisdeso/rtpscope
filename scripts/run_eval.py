@@ -1,20 +1,20 @@
-"""run_eval.py --> one H1 experiment, start to finish, no sudo.
+"""Run one H1 experiment end to end, without sudo.
 
     python scripts/run_eval.py S2 --profile bw          # 125 s, two headless browsers, one fault
     python scripts/run_eval.py all --profile bw         # S0, S1, S2, S3 back to back
-    python scripts/run_eval.py S2 --profile jitter --rx # browser --> python receiver (a/v sync)
+    python scripts/run_eval.py S2 --profile jitter --rx # browser -> python receiver (a/v sync)
 
-What it does, in order:
-  1. re-runs itself inside a private network namespace (`unshare -rn`): we are "root" in there,
-     so `tc` works on its loopback without sudo, and nothing else on the machine is slowed down
-  2. starts the call server with --stats-dir runs/<tag>/
-  3. opens two headless Chromium tabs that auto-join one room with the test pattern + strategy
-  4. breaks the network on a timer with tc (profile below), writing each phase to faults.csv
-  5. stops everything; the browsers' 1-s stats rows are in runs/<tag>/<room>.csv
+Steps:
+  1. re-run inside a private network namespace (`unshare -rn`), where we are "root",
+     so `tc` can shape loopback without sudo and the rest of the machine is unaffected
+  2. start the call server with --stats-dir runs/<tag>/
+  3. open two headless Chromium tabs that auto-join one room with the test pattern and strategy
+  4. apply the profile's tc faults on a timer and log each phase to faults.csv
+  5. stop everything; the browsers' 1-s stats rows are in runs/<tag>/<room>.csv
      (with --rx the second peer is the python receiver, which also writes rx.csv)
 
 Then: python scripts/analyze.py runs/<tag>
-Note: loopback carries both directions, so a 500 kbit limit is shared by a->b and b->a.
+Loopback carries both directions, so a 500 kbit limit is shared by a->b and b->a.
 """
 
 import argparse
@@ -140,7 +140,7 @@ def run_one(strategy, profile, seconds, out, rx=False):
             shutil.rmtree(d, ignore_errors=True)
     stats = [f for f in out.glob("*.csv") if f.name not in ("faults.csv", "rx.csv")]
     rows = sum(1 for f in stats for _ in f.open()) - 1
-    print(f"  {strategy}: {max(rows, 0)} stats rows --> {out}")
+    print(f"  {strategy}: {max(rows, 0)} stats rows -> {out}")
 
 
 def main():
@@ -150,7 +150,7 @@ def main():
     parser.add_argument("--profile", choices=sorted(PROFILES), default="bw")
     parser.add_argument("--seconds", type=int, default=125)
     parser.add_argument("--out", default=None, help="default runs/<profile>-<time>")
-    parser.add_argument("--rx", action="store_true", help="browser a --> python receiver")
+    parser.add_argument("--rx", action="store_true", help="browser a -> python receiver")
     args = parser.parse_args()
 
     if os.environ.get("RTPSCOPE_NETNS") != "1":

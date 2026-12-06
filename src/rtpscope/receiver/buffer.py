@@ -9,7 +9,7 @@
 # difference between the two machines, which we don't know, but it's the same for every frame, so
 # only the *spread* of transit matters:
 #
-#   base   = smallest transit in the last `window` seconds (the luckiest frame)
+#   base   = smallest transit in the last `window` seconds (the fastest frame)
 #   target = 95th percentile of (transit - base) + margin   --> how much wobble to absorb
 #   offset = base + target       --> media time t plays at our time t + offset
 #
@@ -56,7 +56,7 @@ class DelayEstimator:
 
     @property
     def target(self):
-        """delay above the luckiest frame, seconds"""
+        """delay above the fastest frame, seconds"""
         if not self._samples:
             return self.min_delay
         transits = np.fromiter((t for _, t in self._samples), dtype=np.float64)
@@ -193,7 +193,7 @@ class SampleQueue:
             for i, (s, chunk) in enumerate(zip(self._starts, self._chunks, strict=True)):
                 e = s + len(chunk)
                 if e <= start:
-                    keep = i + 1  # fully played --> drop it
+                    keep = i + 1
                     continue
                 if s >= end:
                     break
@@ -201,7 +201,7 @@ class SampleQueue:
                 out[a - start : b - start] = chunk[a - s : b - s, : self.channels]
                 filled += b - a
             del self._starts[:keep], self._chunks[:keep]
-            # only count silence once audio has actually started
+            # no concealment counted before the first chunk arrives
             if self._started:
                 self.concealed += n - filled
             self.cursor = end

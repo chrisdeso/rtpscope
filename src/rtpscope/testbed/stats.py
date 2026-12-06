@@ -4,8 +4,8 @@
 # swaps in an RTCPeerConnection that remembers every connection the page makes. each tick the
 # runner calls COLLECT_JS in every browser, then StatsLog turns the reports into rows.
 #
-# one row per (browser, connection, stats object) per tick. long format on purpose: any side,
-# any stream, any metric is one pandas filter away, and new metrics are just new columns.
+# one row per (browser, connection, stats object) per tick. long format, so any side/stream/metric
+# is one pandas filter away and a new metric is a new column.
 import csv
 import math
 from collections.abc import Iterable, Mapping
@@ -94,7 +94,7 @@ FIELDS: dict[str, str] = {
     "total_round_trip_time_s": "totalRoundTripTime",
     "round_trip_time_measurements": "roundTripTimeMeasurements",
 }
-# reported in seconds by webrtc, logged in ms because that's how everyone talks about them
+# reported in seconds by webrtc, logged in ms
 MS_FIELDS: dict[str, str] = {
     "jitter_ms": "jitter",
     "rtt_ms": "roundTripTime",
@@ -102,7 +102,6 @@ MS_FIELDS: dict[str, str] = {
 }
 
 COLUMNS: list[str] = [
-    # when + where
     "t_s",  # seconds since the run started (same clock for every browser)
     "wall_ms",  # unix ms of the stats report
     "side",  # which browser (A, B, ...)
@@ -145,7 +144,7 @@ def rows_from_sample(
         stats = pc.get("stats", [])
         by_id = {s.get("id"): s for s in stats}
         codecs = {s["id"]: s.get("mimeType", "") for s in stats if s.get("type") == "codec"}
-        # the pair actually carrying media is the one its transport points at
+        # the pair carrying media is the one its transport points at
         selected = {
             s["selectedCandidatePairId"]
             for s in stats

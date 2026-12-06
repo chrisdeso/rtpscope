@@ -60,7 +60,7 @@ def install():
     _installed = True
 
 
-# the mapper is a name-mangled private attribute --> look it up each time, it's cheap
+# name-mangled private attribute of RTCRtpReceiver
 def _mapper(receiver):
     return getattr(receiver, "_RTCRtpReceiver__timestamp_mapper", None)
 

@@ -2,7 +2,7 @@
 #
 #   track.recv() --> media time (sync.py) --> DelayEstimator + queue (buffer.py)
 #   video: tick() every few ms shows the newest due frame
-#   audio: the sound card (or a fake one) pulls samples for the moment they'll actually be heard
+#   audio: the sound card (or a fake one) pulls samples for the moment they'll be heard
 #
 # while showing/playing we also read the test pattern (pattern.py): barcode --> end to end delay,
 # flash vs beep --> measured a/v sync at the output.
@@ -94,7 +94,6 @@ class PeerPlayout:
         self.shared = PlayoutClock(self.config.decay)
         self.streams: dict[str, Stream] = {}
         self._tasks: list[asyncio.Task] = []
-        # test pattern readings
         self.flash_edge = pattern.Edge()
         self.beeps = pattern.BeepDetector(RATE)
         self.flash_times: list[float] = []
@@ -106,8 +105,6 @@ class PeerPlayout:
         # the sound card asks for audio this far ahead of hearing it --> audio needs that much
         # more buffer than its jitter alone says, or every chunk shows up after it was wanted
         self.audio_lead = 0.0
-
-    # ---- input
 
     def attach(self, track, clock=None):
         stream = Stream(track.kind, clock or SenderClock(), self.config)
@@ -155,8 +152,6 @@ class PeerPlayout:
         # lip sync: both streams play on the clock of whichever needs more delay
         if self.synced and None not in offsets:
             self.shared.update(max(offsets), now)
-
-    # ---- output
 
     def tick(self, now):
         """show the video frame that's due, if any"""
@@ -212,8 +207,6 @@ class PeerPlayout:
             self.av_measured.append(flash - beep)
             self.flash_times.clear()
             self.beep_times.clear()
-
-    # ---- stats
 
     def snapshot(self):
         """one row per stream for the last interval, then reset the interval's lists"""
@@ -308,7 +301,7 @@ class Receiver:
             if self.video_sink is not None:
                 self.video_sink.close(peer)
 
-    # sound card callback --> mix everyone
+    # called from the sound card thread
     def mix(self, heard_at, n):
         out = np.zeros((n, CHANNELS), dtype=np.float32)
         for peer in list(self.peers.values()):

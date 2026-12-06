@@ -11,7 +11,7 @@
 #   python -m rtpscope.testbed.netem list
 #   sudo python -m rtpscope.testbed.netem apply lossy-5 [--dev lo]
 #   sudo python -m rtpscope.testbed.netem clear
-#   python -m rtpscope.testbed.netem apply lossy-5 --dry-run   # just print the tc commands
+#   python -m rtpscope.testbed.netem apply lossy-5 --dry-run   # print the tc commands only
 import argparse
 import json
 import os
@@ -67,7 +67,7 @@ class Impairment:
             args += ["rate", f"{self.rate_kbit}kbit"]
         if self.limit:
             args += ["limit", str(self.limit)]
-        # netem with no options is a pass-through, but say so explicitly
+        # same pass-through as bare `netem`, written out
         return args or ["delay", "0ms"]
 
     def describe(self) -> str:
@@ -152,7 +152,7 @@ def _scenario(name: str, plan: Sequence[tuple[float, str]], duration_s: float) -
 
 # built-in experiments. every one starts and ends clean, so you get a baseline and a recovery
 SCENARIOS: dict[str, Scenario] = {
-    # sanity check: no impairment at all
+    # no impairment
     "baseline": _scenario("baseline", [(0, "clean")], 30),
     # loss gets worse in steps, then goes away
     "loss-staircase": _scenario(
@@ -177,7 +177,7 @@ SCENARIOS: dict[str, Scenario] = {
     "delay-jitter": _scenario(
         "delay-jitter", [(0, "clean"), (15, "laggy"), (35, "jittery"), (55, "clean")], 70
     ),
-    # a bit of everything, quick
+    # short run through loss, a bandwidth cap and jitter
     "mixed": _scenario(
         "mixed",
         [(0, "clean"), (10, "lossy-5"), (20, "cap-500k"), (30, "jittery"), (40, "clean")],
@@ -198,7 +198,7 @@ def load_scenario(spec: str, duration_s: float | None = None) -> Scenario:
     if spec in SCENARIOS:
         scenario = SCENARIOS[spec]
         if duration_s is not None:
-            # shorter than planned --> steps that would start after the end just don't happen
+            # shorter than planned --> drop steps that would start after the end
             steps = tuple(s for s in scenario.steps if s.at_s < duration_s)
             scenario = Scenario(scenario.name, steps, duration_s)
         return scenario
@@ -228,9 +228,6 @@ def load_scenario(spec: str, duration_s: float | None = None) -> Scenario:
     )
 
 
-# ---- tc commands
-
-
 def setup_commands(dev: str, impairment: Impairment) -> list[list[str]]:
     netem = ["tc", "qdisc", "add", "dev", dev, "parent", NETEM_PARENT, "handle", NETEM_HANDLE]
     filt = ["tc", "filter", "add", "dev", dev, "parent", "1:"]
@@ -256,7 +253,7 @@ UNCAPPED = "10gbit"
 
 
 def change_command(dev: str, impairment: Impairment) -> list[str]:
-    # change in place --> the filters stay, no gap where packets skip netem, nothing dropped
+    # change in place so the filters stay and no packet skips netem during the switch
     args = impairment.netem_args()
     if not impairment.rate_kbit:
         args = [*args, "rate", UNCAPPED]
@@ -347,9 +344,6 @@ def _privilege_prefix() -> list[str]:
     if probe.returncode != 0:
         raise NetemError("tc needs root. run `sudo -v` first (caches your password), then retry")
     return ["sudo", "-n"]
-
-
-# ---- cli
 
 
 def main(argv: Sequence[str] | None = None) -> int:

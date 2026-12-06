@@ -5,7 +5,7 @@ One small box runs everything: the call server (signaling only, media goes brows
 ## 1. Server + DNS
 - Hetzner Cloud > smallest **cost-optimized x86** plan, **Ubuntu 24.04** (needs its Python 3.12), add your SSH key.
 - Point a DNS **A** record (and **AAAA** if you want IPv6) at the server's IP, e.g. `call.example.com`. Check with `dig +short call.example.com` before going on. Caddy can't get a certificate until it resolves.
-  No domain? Skip DNS and use `DOMAIN=<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io` for `203.0.113.7`). It resolves to that IP with no setup and gets a real Let's Encrypt cert. `nip.io` works the same way.
+  Without a domain, skip DNS and use `DOMAIN=<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io` for `203.0.113.7`). It resolves to that IP with no setup and gets a real Let's Encrypt cert. `nip.io` works the same way.
 - If you attach a **Hetzner Cloud Firewall**, open the same ports as the table below there too.
 
 ## 2. Install

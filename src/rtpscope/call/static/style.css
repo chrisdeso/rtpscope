@@ -356,7 +356,7 @@ form[aria-busy="true"] .spinner { display: inline-block; }
 .steps li.now { color: #f2f2f0; }
 .steps li.now::before { border-color: var(--warn); background: var(--warn); animation: blink 1.2s ease-in-out infinite; }
 .tile.local .steps, .tile.failed .steps, .tile:not(.local) .avatar:has(.state:not(:empty)) .steps { display: none; }
-/* not a container query: size containment on the tile blanks its <video> on iOS Safari */
+/* Class set by layout() in call.js. A container query would need size containment, which blanks the tile's <video> on iOS Safari. */
 #grid.small-tiles .steps { display: none; }
 
 .tap-play {

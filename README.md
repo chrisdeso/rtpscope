@@ -8,7 +8,7 @@ That screenshot is a real call run through 8% packet loss. The panel blames the 
 
 CS 4372 Multimedia Systems, Texas State, Fall 2026. Owners per area are in `.github/CODEOWNERS`; who did what goes in `CONTRIBUTIONS.md`.
 
-## What you see in a call
+## In a call
 
 Every label in the stats panel opens a short explanation: what the number measures, your current value, the normal range, and the `getStats` field it comes from. The badge in the top-left of each tile says how the two browsers reached each other (`direct`, `via NAT` or `relayed` through TURN), and clicking it shows the hops and the SRTP cipher in use.
 
@@ -24,7 +24,7 @@ The lobby has a "How a call works" card that explains signalling, ICE, DTLS-SRTP
   <img src="docs/img/mobile.png" width="30%" alt="Phone width, dark theme: two stacked tiles and the compact control bar.">
 </p>
 
-### How the verdict is picked
+### Verdict rules
 Each remote tile runs `diagnose()` in `hud.js` once a second. The first rule that matches names the verdict, and network rules come first, as in the testbed's `analyze.py`, because loss also causes freezes and blur.
 
 | verdict | fires when | example |
@@ -93,7 +93,7 @@ docs/webrtc-audit.md            WebRTC audit and in-call teaching ideas
 ## Call app
 Media goes browser to browser (mesh). The server only relays SDP and ICE candidates and hands out STUN/TURN settings.
 
-- No camera? Tick "Send a test pattern instead of my camera". The app also falls back to it when the camera fails.
+- Without a camera, tick "Send a test pattern instead of my camera". The app also falls back to it when the camera fails.
 - The dice button next to the room field picks a room named after a computer scientist, like `hopper-42` or `schulzrinne-17`.
 - Class demo / hotspot, one command: `deploy/demo.sh` sets up the venv, a cert for this machine's LAN IP, local TURN (docker) and the server, then prints the URL. Re-run it after you switch networks. The manual steps are below.
 - Another machine on the LAN: the camera needs HTTPS (or localhost). Make a throwaway cert (replace `<lan-ip>`), then open `https://<lan-ip>:8087` and click through the warning once per device:

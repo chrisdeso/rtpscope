@@ -1,5 +1,4 @@
-# rtpscope shared dependencies (Python >= 3.11)
-# Install: pip install -r requirements.txt
+# Planned full dependency set (Python >= 3.11): pip install -r requirements.txt
 
 # media: encode/decode, frames, audio
 av>=12                  # app: Opus/VP8 decode; sender encode

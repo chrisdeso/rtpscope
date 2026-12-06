@@ -7,9 +7,6 @@ pytest.importorskip("matplotlib")
 
 from rtpscope.testbed import analyze, stats  # noqa: E402
 
-# ---- a fake run with known causes, written through the real stats pipeline
-
-
 GOOD = {
     "kbps": 1500.0,
     "fps": 30,

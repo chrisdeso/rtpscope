@@ -43,7 +43,7 @@ export const GLOSSARY = {
   },
   bufferMs: {
     title: "Jitter buffer",
-    body: "How long their packets wait in your browser before playback. The browser grows the buffer when jitter rises, trading delay for smooth video.",
+    body: "How long their packets wait in your browser before playback. When jitter rises the browser grows the buffer, which adds delay but keeps video smooth.",
     normal: "Tens of milliseconds on a calm network.",
     source: "inbound-rtp jitterBufferDelay / jitterBufferEmittedCount, change per second",
   },
