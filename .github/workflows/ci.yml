@@ -16,4 +16,4 @@ jobs:
       # decide(), readStats(), PSNR and the pattern barcode (tests/*.test.mjs, node's own runner)
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
-      - run: node --test tests/
+      - run: node --test tests/*.test.mjs
