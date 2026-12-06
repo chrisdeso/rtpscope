@@ -1,6 +1,7 @@
 import { DEFAULT_STRATEGY, STRATEGIES, startAdapter } from "./adapt.js";
 import { renderHud } from "./hud.js";
 import { closeExplain, explain } from "./explain.js";
+import { createFlow } from "./packets.js";
 import { CONNECT_STEPS, FACTS, HOW_STEPS, connectStage, narrate, pathInfo, securityLine } from "./learn.js";
 import { drawMarkers, patternAudio } from "./pattern.js";
 import { drawBars, makeProbe } from "./quality.js";
@@ -78,6 +79,7 @@ async function join(room, name, usePattern) {
   const media = await getMedia(usePattern, name);
   localStream = media.stream;
   localTile = addTile(`${name} (you)`, localStream, { local: true, pattern: media.pattern, initial: name });
+  flow.setLocal(localTile);
   const micOn = media.pattern || MIC_ON;
   localStream.getAudioTracks().forEach((t) => (t.enabled = micOn));
   setPressed("mic", micOn);
@@ -189,6 +191,7 @@ function hangup(id) {
   if (!peer) return;
   peer.stopAdapter?.();
   peer.pc.close();
+  flow.remove(id);
   peer.tile.remove();
   peers.delete(id);
   updateWaiting();
@@ -209,6 +212,7 @@ function leave() {
   localTile = null;
   $("grid").replaceChildren();
   $("feed").replaceChildren();
+  flow.clear();
   closeExplain();
   inbox = Promise.resolve();
   setConn("");
@@ -349,6 +353,15 @@ function startClock() {
 }
 
 let showStats = true;
+const flow = createFlow($("packets"));
+
+function togglePackets(on) {
+  const shown = flow.toggle(on);
+  try {
+    localStorage.setItem("rtpscope.packets", shown ? "on" : "off");
+  } catch {}
+  if (on === undefined) toast(shown ? "Packet flow on" : "Packet flow off");
+}
 
 function onStats(id, tile, row) {
   const hud = tile.querySelector(".hud");
@@ -358,6 +371,7 @@ function onStats(id, tile, row) {
   if (peer) {
     peer.row = row;
     updatePath(peer);
+    flow.update(id, tile, row);
     const told = narrate(peer.story, row, verdict, peer.name);
     peer.story = told.state;
     told.events.forEach(feed);
@@ -589,6 +603,7 @@ function onKey(event) {
   if (t.closest?.("input, select, textarea, [contenteditable]")) return;
   const key = event.key.toLowerCase();
   if (key === "t") return setTheme(currentTheme() === "dark" ? "light" : "dark");
+  if (key === "p" && !$("call").hidden) return togglePackets();
   if ($("call").hidden) return;
   const target = { m: "mic", v: "cam", s: "stats", c: "copy", l: "leave", "?": "help" }[key];
   if (!target) return;
@@ -665,6 +680,10 @@ $("how").addEventListener("toggle", () => {
     localStorage.setItem("rtpscope.how", $("how").open ? "open" : "closed");
   } catch {}
 });
+
+try {
+  if (localStorage.getItem("rtpscope.packets") === "off") togglePackets(false);
+} catch {}
 
 refreshMeetings();
 setInterval(refreshMeetings, MEETINGS_INTERVAL_MS);
