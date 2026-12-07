@@ -4,13 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
   <title>rtpscope call</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%2322a06b' stroke-width='2'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%2322a06b'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/stats.css">
   <script>
@@ -32,14 +29,13 @@
     <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
     <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r=".8" fill="currentColor"/><circle cx="15" cy="15" r=".8" fill="currentColor"/><circle cx="15" cy="9" r=".8" fill="currentColor"/><circle cx="9" cy="15" r=".8" fill="currentColor"/></symbol>
-    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
   </svg>
 
   <header class="topbar">
     <a class="brand" href="/" aria-label="rtpscope home"><span class="logo" aria-hidden="true"></span>rtpscope</a>
     <div class="status">
-      <span id="room-pill" class="pill" hidden></span>
-      <span id="clock" class="pill mono" hidden aria-label="call length"></span>
+      <span id="room-pill" class="room-name" hidden></span>
+      <span id="clock" class="clock" hidden aria-label="call length"></span>
       <span class="conn" hidden><span id="conn" class="dot" title="server: offline"></span><span id="conn-label" class="conn-label">offline</span></span>
       <button id="theme" class="icon ghost" type="button" aria-label="Switch light or dark theme" title="Theme (T)"><svg><use href="#i-theme"/></svg></button>
     </div>
@@ -51,9 +47,9 @@
       <p class="muted">A video call for up to 10 people that measures its own network and video. When the call gets worse, it shows which one caused it.</p>
     </section>
 
-    <form id="join-form" class="card join" autocomplete="off">
+    <form id="join-form" class="join" autocomplete="off">
       <h2>Join a call</h2>
-      <p class="muted small">Anyone who opens the same room joins the same call, up to 10 people. Your mic and camera start off.</p>
+      <p class="muted small">Anyone who opens the same room joins the same call. Your mic and camera start off.</p>
       <div class="field">
         <label for="room">Room</label>
         <div class="input-row">
@@ -82,23 +78,21 @@
       <p id="join-error" class="error" role="alert" hidden></p>
     </form>
 
-    <details id="how" class="card how">
+    <details id="how" class="how">
       <summary><h2>How a call works</h2><span class="muted small">What happens before you see anyone</span></summary>
       <ol id="how-steps" class="how-steps"></ol>
       <p class="muted small">In a call, click any label in the stats panel or the path badge on a tile to see what it means.</p>
     </details>
 
-    <section class="card meetings" aria-labelledby="meetings-title">
-      <h2 id="meetings-title">Active meetings <span id="meeting-count" class="pill mono">0</span></h2>
+    <section class="meetings" aria-labelledby="meetings-title">
+      <h2 id="meetings-title">Active meetings <span id="meeting-count">0</span></h2>
       <ul id="meetings"></ul>
-      <div id="no-meetings" class="empty">
-        <svg aria-hidden="true"><use href="#i-users"/></svg>
-        <p>No one's in a call right now.<br><span class="muted">Pick a room name and you'll be the first.</span></p>
-      </div>
+      <p id="no-meetings" class="empty">No one is in a call right now. Pick a room name and you'll be the first.</p>
     </section>
   </main>
 
   <main id="call" hidden>
+    <h1 id="call-title" class="vh">Call</h1>
     <div class="stage">
       <canvas id="packets" class="packets" aria-hidden="true"></canvas>
       <section id="grid" aria-label="Participants"></section>
@@ -142,8 +136,7 @@
   <template id="waiting-template">
     <div class="tile waiting">
       <div class="waiting-body">
-        <span class="pulse" aria-hidden="true"></span>
-        <p><strong>Waiting for others</strong><br><span class="muted">Send them the link to join.</span></p>
+        <p><strong>Waiting for others</strong></p>
         <button class="primary invite" type="button"><svg><use href="#i-link"/></svg>Copy invite link</button>
         <p class="fact muted"></p>
       </div>

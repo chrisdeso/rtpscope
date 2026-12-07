@@ -111,8 +111,8 @@ export function createFlow(canvas) {
     colors = {
       out: v("--pk-out", "#1d8657"),
       in: v("--pk-in", "#3f7fd8"),
-      retx: v("--warn", "#a86a12"),
-      lost: v("--bad", "#c4352c"),
+      retx: v("--warn", "#8f5a0a"),
+      lost: v("--bad", "#b8302a"),
     };
   };
 
