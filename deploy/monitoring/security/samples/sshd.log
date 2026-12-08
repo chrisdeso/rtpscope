@@ -1,0 +1,5 @@
+Dec  7 10:00:01 rtpscope-vps sshd-session[1201]: Invalid user admin from 203.0.113.50 port 40022
+Dec  7 10:00:02 rtpscope-vps sshd-session[1201]: Connection closed by invalid user admin 203.0.113.50 port 40022 [preauth]
+Dec  7 10:00:03 rtpscope-vps sshd-session[1202]: Failed password for root from 203.0.113.51 port 40023 ssh2
+Dec  7 10:00:04 rtpscope-vps sshd-session[1203]: Connection closed by authenticating user root 203.0.113.52 port 40024 [preauth]
+Dec  7 10:00:05 rtpscope-vps sshd-session[1204]: Accepted publickey for root from 100.101.102.103 port 40025 ssh2: ED25519 SHA256:abc

@@ -1,0 +1,4 @@
+# rtpscope.local --> fail2ban server settings
+[DEFINITION]
+# recidive looks back 1 day and bans for up to 4 weeks; keep the history at least that long
+dbpurgeage = 30d

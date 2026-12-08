@@ -1,0 +1,2 @@
+# git archive (deploy.sh) writes the commit into REVISION --> collect.py git knows what is deployed
+REVISION export-subst

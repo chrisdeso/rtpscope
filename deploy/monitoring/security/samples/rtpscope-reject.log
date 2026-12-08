@@ -1,0 +1,10 @@
+Dec  7 10:00:01 rtpscope-vps python[812]: rtpscope reject ip=203.0.113.5 reason=bad_join
+Dec  7 10:00:02 rtpscope-vps python[812]: rtpscope reject ip=203.0.113.5 reason=too_big
+Dec  7 10:00:03 rtpscope-vps python[812]: rtpscope reject ip=203.0.113.6 reason=banned
+Dec  7 10:00:04 rtpscope-vps python[812]: rtpscope reject ip=2001:db8::5 reason=bad_join
+Dec  7 10:00:05 rtpscope-vps python[812]: rtpscope reject ip=198.51.100.7 reason=rate_limited
+Dec  7 10:00:06 rtpscope-vps python[812]: rtpscope reject ip=198.51.100.7 reason=rate_limited
+Dec  7 10:00:07 rtpscope-vps python[812]: rtpscope reject ip=198.51.100.8 reason=room_full
+Dec  7 10:00:08 rtpscope-vps python[812]: rtpscope kick ip=198.51.100.9 peer=a1b2 name=bob reason=admin
+Dec  7 10:00:09 rtpscope-vps python[812]: joined room=lab name=rtpscope reject ip=198.51.100.99 reason=bad_join
+Dec  7 10:00:10 rtpscope-vps python[812]: rtpscope reject ip=203.0.113.5 reason=bad_join_extra

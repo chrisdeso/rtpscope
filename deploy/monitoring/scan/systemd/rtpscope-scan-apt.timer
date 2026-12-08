@@ -1,0 +1,11 @@
+# rtpscope-scan-apt.timer --> pending apt updates and reboot-required, hourly
+[Unit]
+Description=rtpscope scan: pending apt updates and reboot-required (hourly)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+// 52rtpscope-unattended-upgrades --> security updates only, never reboot on its own.
+// read after ubuntu's 50unattended-upgrades, so these settings win. installed by
+// deploy/monitoring/security/install.sh into /etc/apt/apt.conf.d/
+// a needed reboot shows up as rtpscope_reboot_required (scan/collect.py apt) and in grafana
+
+#clear Unattended-Upgrade::Allowed-Origins;
+Unattended-Upgrade::Allowed-Origins {
+	"${distro_id}:${distro_codename}-security";
+	"${distro_id}ESMApps:${distro_codename}-apps-security";
+	"${distro_id}ESM:${distro_codename}-infra-security";
+};
+
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::SyslogEnable "true";
