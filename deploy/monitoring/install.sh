@@ -91,7 +91,7 @@ check fail2ban-exporter http://127.0.0.1:9191/metrics '^f2b_up 1' \
   "systemctl status fail2ban; docker logs fail2ban-exporter"
 check "caddy metrics (:9180)" http://127.0.0.1:9180/caddy/metrics '^caddy_' \
   "re-run deploy/hetzner/setup.sh so /etc/caddy/Caddyfile has the :9180 site"
-check "app health via :9180" http://127.0.0.1:9180/health 'ok' \
+check "app health via :9180" http://127.0.0.1:9180/health 'server is up' \
   "journalctl -u rtpscope-call -n 50"
 check "app metrics via :9180" http://127.0.0.1:9180/metrics '^rtpscope_' \
   "deploy the app version with /metrics (deploy/hetzner/deploy.sh)"
