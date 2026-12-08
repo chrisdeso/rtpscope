@@ -57,5 +57,5 @@ done
 
 echo
 echo "tailnet ip: $(tailscale ip -4)"
-echo "from plex-pc: curl -s http://$TS_HOSTNAME.barking-mahi.ts.net:9100/metrics | head"
+echo "from plex-pc: curl -s http://$TS_HOSTNAME.<tailnet>.ts.net:9100/metrics | head"
 echo "next: bash deploy/monitoring/install.sh"

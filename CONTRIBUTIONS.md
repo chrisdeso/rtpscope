@@ -13,3 +13,4 @@ One line per meaningful contribution (code, experiments, writing, review). Keep 
 | 2026-11-22 | Harrison | Testbed analysis: fault table (blame per quality drop + evidence + check against injected condition), timeline plots, per-step summary; settle phase before scenarios | |
 | 2026-11-22 | Chris | H1 adaptation: S0-S3 strategies, 3-rung ladder + decide() with tests, stats CSV logging, PSNR-lite, no-sudo eval harness + analysis | `adapt/h1` |
 | 2026-11-29 | Chris | Integration: merged the testbed, ported the receiver + pattern, jitter profile, --rx A/V-sync runs, audio + A/V stats, aggregation, figures, final eval runs | `adapt/h1` |
+| 2026-12-07 | Chris | VPS monitoring: call metrics (who is in which room), admin kick/ban API + IP ban list, per-IP limits, join pushes to ntfy, tailnet-only exporters, fail2ban jails, dependency + apt vuln scans, Dependabot + security CI | `ops/vps-monitoring` |

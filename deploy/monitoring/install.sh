@@ -103,4 +103,4 @@ if [[ $FAILED == 1 ]]; then
   exit 1
 fi
 echo
-echo "done --> from plex-pc: curl -s http://rtpscope-vps.barking-mahi.ts.net:9100/metrics | head"
+echo "done --> from plex-pc: curl -s http://rtpscope-vps.<tailnet>.ts.net:9100/metrics | head"

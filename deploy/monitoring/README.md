@@ -1,6 +1,6 @@
 # VPS monitoring
 
-The VPS (`call.chrisdeso.com`) exposes metrics on its tailnet address only. Prometheus on plex-pc scrapes them over Tailscale, and Grafana alerts on them. Nothing in this folder opens a public port.
+The VPS (`call.example.com`) exposes metrics on its tailnet address only. Prometheus on plex-pc scrapes them over Tailscale, and Grafana alerts on them. Nothing in this folder opens a public port.
 
 ## What runs where
 
@@ -36,7 +36,7 @@ All exporters use the host network. Docker-published ports go around ufw, and ho
    TS_AUTHKEY=tskey-auth-... bash deploy/monitoring/tailscale.sh
    ```
    Add `TS_SSH=1` for Tailscale SSH. It's optional: plain SSH on 2222 keeps working, and it's the way in if Tailscale is down.
-3. Deploy the app and the new Caddyfile the usual way (`deploy/hetzner/deploy.sh rtpscope call.chrisdeso.com --turn`), so Caddy listens on `:9180` and the app has `/metrics`.
+3. Deploy the app and the new Caddyfile the usual way (`deploy/hetzner/deploy.sh rtpscope call.example.com --turn`), so Caddy listens on `:9180` and the app has `/metrics`.
 4. Run the installer:
    ```sh
    bash /opt/rtpscope/deploy/monitoring/install.sh
@@ -62,15 +62,15 @@ Edit with `sudoedit /etc/rtpscope/call.env`, then `systemctl restart rtpscope-ca
 ## Check from plex-pc
 
 ```sh
-curl -s http://rtpscope-vps.barking-mahi.ts.net:9100/metrics | grep node_exporter_build_info
-curl -s http://rtpscope-vps.barking-mahi.ts.net:9180/metrics | grep '^rtpscope_'
-curl -s http://rtpscope-vps.barking-mahi.ts.net:9180/caddy/metrics | grep -c caddy_http
-curl -s http://rtpscope-vps.barking-mahi.ts.net:9191/metrics | grep f2b_up
+curl -s http://rtpscope-vps.<tailnet>.ts.net:9100/metrics | grep node_exporter_build_info
+curl -s http://rtpscope-vps.<tailnet>.ts.net:9180/metrics | grep '^rtpscope_'
+curl -s http://rtpscope-vps.<tailnet>.ts.net:9180/caddy/metrics | grep -c caddy_http
+curl -s http://rtpscope-vps.<tailnet>.ts.net:9191/metrics | grep f2b_up
 # must be 404 from the internet:
-curl -s -o /dev/null -w '%{http_code}\n' https://call.chrisdeso.com/metrics
-curl -s -o /dev/null -w '%{http_code}\n' https://call.chrisdeso.com/admin/peers
+curl -s -o /dev/null -w '%{http_code}\n' https://call.example.com/metrics
+curl -s -o /dev/null -w '%{http_code}\n' https://call.example.com/admin/peers
 # and the exporter ports must time out from outside the tailnet:
-curl -s --max-time 5 http://call.chrisdeso.com:9100/metrics || echo "closed, good"
+curl -s --max-time 5 http://call.example.com:9100/metrics || echo "closed, good"
 ```
 
 ## Why these choices
