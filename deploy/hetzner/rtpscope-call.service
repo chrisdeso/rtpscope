@@ -4,20 +4,32 @@
 Description=rtpscope call server (aiohttp signaling, behind caddy)
 After=network-online.target
 Wants=network-online.target
+# give up after 10 crashes in 5 min (a bad deploy), instead of looping forever. reset with
+# `systemctl reset-failed rtpscope-call`; node-exporter's systemd collector shows the failed state
+StartLimitIntervalSec=300
+StartLimitBurst=10
 
 [Service]
 Type=simple
 User=__APP_USER__
 Group=__APP_USER__
-# STUN_URL / TURN_URL / TURN_SECRET (+ optional CALL_ARGS), written by setup.sh, mode 640
+# STUN_URL / TURN_URL / TURN_SECRET (+ optional CALL_ARGS), written by setup.sh, mode 640.
+# monitoring vars go in the same file (setup.sh keeps them across re-runs): ADMIN_TOKEN (admin api,
+# off if unset), BAN_FILE (default /var/lib/rtpscope/banned.txt), GEOIP_DB, NTFY_URL + NTFY_TOKEN,
+# JOINS_PER_MIN, WS_PER_IP. shape in deploy/call.env.example
 EnvironmentFile=/etc/rtpscope/call.env
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=__APP_DIR__
 # localhost only: the world reaches it through caddy (https + websocket upgrade).
 # CALL_ARGS is empty by default; "--stats-dir /var/lib/rtpscope/stats" logs every call's 1-s stats
 ExecStart=__APP_DIR__/.venv/bin/python -m rtpscope.call.server --host 127.0.0.1 --port 8087 $CALL_ARGS
-Restart=on-failure
+# always --> also comes back after a clean exit (on-failure would leave it down)
+Restart=always
 RestartSec=2
+# signaling is tiny (a few MB per room); the caps stop a leak or a flood from starving caddy/coturn
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=128
 # /var/lib/rtpscope, owned by the service user, the only writable place
 StateDirectory=rtpscope
 

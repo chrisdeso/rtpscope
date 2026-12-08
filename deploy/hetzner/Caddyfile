@@ -1,9 +1,19 @@
 # Caddyfile --> https for the call page and its websocket (/ws). caddy gets and renews the
 # let's encrypt cert by itself once the DNS A record points here and ports 80 + 443 are open.
 # setup.sh swaps __DOMAIN__ (e.g. call.example.com, or 203-0-113-7.sslip.io) and installs this
-# as /etc/caddy/Caddyfile
+# as /etc/caddy/Caddyfile. written for caddy 2.6 (ubuntu 24.04 + 26.04 apt), also valid on 2.7+
+{
+	# per-request http metrics, served on :9180/caddy/metrics below (off by default since 2.6)
+	servers {
+		metrics
+	}
+}
+
 __DOMAIN__ {
 	encode gzip
+	# app metrics + admin api are tailnet only (see :9180), never on the public name
+	@internal path /metrics* /admin*
+	respond @internal 404
 	# websocket upgrades are proxied as-is, nothing extra needed for /ws
 	reverse_proxy 127.0.0.1:8087
 	header {
@@ -11,7 +21,33 @@ __DOMAIN__ {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 	}
+	# json access log --> fail2ban (deploy/monitoring/security) + forensics. caddy rolls it itself
 	log {
-		output stderr
+		output file /var/log/caddy/access.log {
+			roll_size 20MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format json
+	}
+}
+
+# internal listener --> plain http on every interface, but ufw only lets it in on tailscale0
+# (deploy/monitoring/tailscale.sh). homelab prometheus scrapes it over the tailnet
+http://:9180 {
+	handle /caddy/metrics {
+		metrics
+	}
+	handle /metrics {
+		reverse_proxy 127.0.0.1:8087
+	}
+	handle /admin/* {
+		reverse_proxy 127.0.0.1:8087
+	}
+	handle /health {
+		reverse_proxy 127.0.0.1:8087
+	}
+	handle {
+		respond 404
 	}
 }

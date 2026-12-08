@@ -96,6 +96,9 @@ To take the whole thing down: `ssh <host> systemctl disable --now rtpscope-call 
 
 The call server itself listens only on `127.0.0.1:8087`.
 
+Monitoring adds 9100, 9180 and 9191, open only on the `tailscale0` interface. See
+[`../monitoring/README.md`](../monitoring/README.md).
+
 ## TURN
 
 Most calls don't need TURN, but a reliable demo does. WebRTC first tries a direct path between the browsers, using STUN to learn each side's public address. That works across most home routers and phone hotspots. It fails when either side is behind a **symmetric NAT** or a network that blocks peer-to-peer UDP, which is common on carrier-grade NAT (some cellular), corporate and campus Wi-Fi. Then the only path is a relay, which is what TURN does, so coturn is included and configured.
