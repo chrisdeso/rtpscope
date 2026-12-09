@@ -1,0 +1,52 @@
+name: Security
+# pip-audit on what the vps runs (the call server's deps) and on requirements.txt (the whole
+# team's), plus codeql for python + the call page's javascript. findings go to the Security tab
+on:
+  push: {branches: [main]}
+  pull_request:
+  schedule:
+    # mondays 07:00 utc --> new advisories show up even when nobody pushes
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # deployed --> pip install -e . (aiohttp + friends, what /opt/rtpscope/.venv has)
+        # requirements --> requirements.txt, resolved by pip-audit in its own temp venv
+        target: [deployed, requirements]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      # a fresh pip, so the runner's own pip version isn't what gets flagged
+      - run: python -m pip install --upgrade pip pip-audit==2.10.1
+      - if: matrix.target == 'deployed'
+        run: |
+          pip install -e .
+          pip-audit --skip-editable --desc on
+      - if: matrix.target == 'requirements'
+        run: pip-audit -r requirements.txt --desc on
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

@@ -1,0 +1,11 @@
+# rtpscope-scan-pip.timer --> known vulns in the call server's python packages (pip-audit), daily
+[Unit]
+Description=rtpscope scan: known vulns in the call server's python packages (pip-audit) (daily)
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

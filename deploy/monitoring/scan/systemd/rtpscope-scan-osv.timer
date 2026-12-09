@@ -1,0 +1,11 @@
+# rtpscope-scan-osv.timer --> known vulns in the call server's python packages (osv-scanner), daily
+[Unit]
+Description=rtpscope scan: known vulns in the call server's python packages (osv-scanner) (daily)
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

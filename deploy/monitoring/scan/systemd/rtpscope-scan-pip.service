@@ -1,0 +1,33 @@
+# rtpscope-scan-pip.service --> known vulns in the call server's python packages (pip-audit). writes
+# /var/lib/rtpscope-scan/rtpscope_pip_audit.prom as the unprivileged rtpscope-scan user, then root copies it into
+# node-exporter's textfile dir (the + on ExecStartPost). scan/install.sh swaps __APP_DIR__
+[Unit]
+Description=rtpscope scan: known vulns in the call server's python packages (pip-audit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=rtpscope-scan
+Group=rtpscope-scan
+StateDirectory=rtpscope-scan
+CacheDirectory=rtpscope-scan
+Environment=HOME=/var/cache/rtpscope-scan PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/rtpscope-scan/venv/bin/python /usr/local/lib/rtpscope-scan/collect.py pip-audit --venv __APP_DIR__/.venv --out /var/lib/rtpscope-scan/rtpscope_pip_audit.prom
+ExecStartPost=+/usr/bin/python3 /usr/local/lib/rtpscope-scan/collect.py publish /var/lib/rtpscope-scan/rtpscope_pip_audit.prom
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=512M
+
+# hardening: read-only system, no home dirs, no privilege gain
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes

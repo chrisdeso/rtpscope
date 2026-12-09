@@ -1,0 +1,11 @@
+# rtpscope-scan-git.timer --> deployed commit vs origin/main, daily
+[Unit]
+Description=rtpscope scan: deployed commit vs origin/main (daily)
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+# rtpscope-call-watchdog.service --> one /health probe, restarts rtpscope-call if it's stuck.
+# install.sh installs this + the .timer + /usr/local/sbin/rtpscope-call-watchdog
+[Unit]
+Description=restart rtpscope-call if /health stops answering
+After=rtpscope-call.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rtpscope-call-watchdog
+TimeoutStartSec=90

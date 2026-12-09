@@ -1,0 +1,103 @@
+# rtpscope.local --> every fail2ban jail on the vps. installed by security/install.sh as
+# /etc/fail2ban/jail.d/rtpscope.local (a .local in jail.d is read last, so it wins over
+# jail.conf, defaults-debian.conf and a hand-made jail.local). install.sh swaps __IGNORE_IP__
+[DEFAULT]
+# never ban: loopback (caddy proxies from here), the tailnet (homelab prometheus/ssh), and the
+# admin's home ip(s) (IGNORE_IP when running install.sh)
+ignoreip = 127.0.0.1/8 ::1 100.64.0.0/10 fd7a:115c:a1e0::/48 __IGNORE_IP__
+# nftables sets, all ports. see action.d/rtpscope-nft.conf for why not ufw
+banaction = rtpscope-nft
+banaction_allports = rtpscope-nft
+# repeat offenders get longer bans on their own (1h, 2h, 4h ... up to 4 weeks)
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 4w
+findtime = 10m
+maxretry = 5
+
+# ssh on both ports (2222 is the real one, 22 still gets the bot traffic)
+[sshd]
+enabled = true
+port = 22,2222
+backend = systemd
+journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session
+mode = aggressive
+maxretry = 4
+
+# scanners: wordpress, .env, .git, php ... 3 of those and you're out for a day
+[rtpscope-caddy-scan]
+enabled = true
+filter = rtpscope-caddy-scan
+logpath = /var/log/caddy/access.log
+backend = polling
+maxretry = 3
+findtime = 10m
+bantime = 1d
+
+# lots of 4xx from one ip (banned client retrying, probing, broken bot)
+[rtpscope-caddy-4xx]
+enabled = true
+filter = rtpscope-caddy-4xx
+logpath = /var/log/caddy/access.log
+backend = polling
+maxretry = 40
+findtime = 2m
+bantime = 1h
+
+# request flood. a whole class behind one campus nat polls /rooms every 3 s each, so this is set
+# high: 1200 requests in 1 minute (20/s for a full minute) from one ip
+[rtpscope-caddy-flood]
+enabled = true
+filter = rtpscope-caddy-flood
+logpath = /var/log/caddy/access.log
+backend = polling
+maxretry = 1200
+findtime = 1m
+bantime = 10m
+
+# call server refusals: bad joins, oversize messages, already-banned ips knocking
+[rtpscope-reject]
+enabled = true
+filter = rtpscope-reject[reasons="banned|bad_join|too_big"]
+backend = systemd
+maxretry = 5
+findtime = 10m
+bantime = 1h
+
+# call server rate limits (joins/min, websockets per ip). looser than the above: one nat'd
+# classroom can trip the app's own limit while doing nothing wrong
+[rtpscope-ratelimit]
+enabled = true
+filter = rtpscope-reject[reasons="rate_limited"]
+backend = systemd
+maxretry = 30
+findtime = 10m
+bantime = 15m
+
+# turn logins refused (wrong or forged credentials). a stale tab with an expired 12 h login makes a
+# few of these too, hence 10. udp sources can be spoofed, so keep this from being too eager
+[rtpscope-coturn]
+enabled = true
+filter = rtpscope-coturn
+backend = systemd
+maxretry = 10
+findtime = 10m
+bantime = 1h
+
+# bans made with ban.sh (rtpscope-ban add). record only: ban.sh owns the ufw rule and BAN_FILE
+[rtpscope-manual]
+enabled = true
+filter = rtpscope-manual
+backend = systemd
+action = dummy
+maxretry = 1
+bantime = -1
+
+# banned 3 times by any jail within a day --> a week, all ports (then longer, bantime.increment)
+[recidive]
+enabled = true
+logpath = /var/log/fail2ban.log
+backend = polling
+maxretry = 3
+findtime = 1d
+bantime = 1w

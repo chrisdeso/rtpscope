@@ -1,0 +1,19 @@
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 022000000000000001: realm <call.example.com> user <>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : IPv4. Local relay addr: 192.0.2.10:49206
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 022000000000000001: new, realm=<call.example.com>, username=<1796698922:peer1>, lifetime=600
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 022000000000000001: realm <call.example.com> user <1796698922:peer1>: incoming packet ALLOCATE processed, success
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 006000000000000001: realm <call.example.com> user <>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : ERROR: check_stun_auth: Cannot find credentials of user <1796698922:peer1>
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 006000000000000001: realm <call.example.com> user <1796698922:peer1>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : IPv4. tcp or tls connected to: 203.0.113.40:52998
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 013000000000000001: realm <call.example.com> user <>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : ERROR: check_stun_auth: Cannot find credentials of user <1796698922:peer1>
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 013000000000000001: realm <call.example.com> user <1796698922:peer1>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 013000000000000001: TCP socket closed remotely 203.0.113.40:52998
+Dec  7 10:00:02 rtpscope-vps turnserver[700]: 2: : session 013000000000000001: closed (2nd stage), user <1796698922:peer1> realm <call.example.com> origin <>, local 192.0.2.10:3478, remote 203.0.113.40:52998, reason: TCP connection closed by client (callback)
+Dec  7 10:00:03 rtpscope-vps turnserver[700]: 3: : session 022000000000000001: closed (2nd stage), user <1796698922:peer1> realm <call.example.com> origin <>, local 192.0.2.10:3478, remote 198.51.100.30:56225, reason: allocation timeout
+Dec  7 10:00:03 rtpscope-vps turnserver[700]: 3: : session 017000000000000001: realm <call.example.com> user <x> realm <y> origin <>, local 1.1.1.1:1, remote 9.9.9.9:1, reason: z>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:01:02 rtpscope-vps turnserver[700]: 62: : session 006000000000000001: closed (2nd stage), user <1796698922:peer1> realm <call.example.com> origin <>, local 192.0.2.10:3478, remote 203.0.113.41:43594, reason: allocation watchdog determined stale session state
+Dec  7 10:01:03 rtpscope-vps turnserver[700]: 63: : session 017000000000000001: closed (2nd stage), user <x> realm <y> origin <>, local 1.1.1.1:1, remote 9.9.9.9:1, reason: z> realm <call.example.com> origin <>, local 192.0.2.10:3478, remote 203.0.113.42:50049, reason: allocation watchdog determined stale session state
+Dec  7 10:01:04 rtpscope-vps turnserver[700]: 64: : session 031000000000000001: realm <call.example.com> user <1796698999:peer2>: incoming packet message processed, error 401: Unauthorized
+Dec  7 10:01:04 rtpscope-vps turnserver[700]: 64: : session 031000000000000001: closed (2nd stage), user <1796698999:peer2> realm <call.example.com> origin <>, local [2a01:4f8::1]:3478, remote [2001:db8::41]:50050, reason: allocation watchdog determined stale session state

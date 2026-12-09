@@ -1,0 +1,63 @@
+# docker-compose.yml --> exporters on the vps, scraped by homelab prometheus over tailscale.
+# host network on purpose: ports published by docker skip ufw, host-network listeners don't, so
+# ufw's "in on tailscale0" rules (tailscale.sh) are what keeps 9100/9191 off the internet.
+# both images are multi-arch (arm64 for the CAX11). install.sh runs `docker compose up -d`
+name: rtpscope-monitoring
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 5m
+    max-file: "2"
+
+services:
+  # host metrics on :9100 + the textfile dir that scan/ and the watchdog write *.prom files into
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    read_only: true
+    # apparmor=unconfined --> docker's default profile blocks d-bus, and the systemd collector
+    # (failed units, restart counts) talks to systemd over d-bus. checked: with the default
+    # profile the collector fails with "An AppArmor policy prevents this sender"
+    security_opt:
+      - apparmor=unconfined
+      - no-new-privileges=true
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+      - --collector.textfile.directory=/host/var/lib/node-exporter/textfile
+      - --collector.systemd
+      - --collector.systemd.enable-restarts-metrics
+    volumes:
+      - /:/host:ro,rslave
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+      - /run/udev:/run/udev:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    logging: *logging
+
+  # fail2ban jails, banned ips, failed counts on :9191. reads the socket as root, read-only mount
+  # of the folder (not the .sock file) so a fail2ban restart doesn't leave a stale mount
+  fail2ban-exporter:
+    image: registry.gitlab.com/hctrdev/fail2ban-prometheus-exporter:0.10.3
+    container_name: fail2ban-exporter
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges=true
+    command:
+      - --web.listen-address=:9191
+      - --collector.f2b.socket=/var/run/fail2ban/fail2ban.sock
+    volumes:
+      - /var/run/fail2ban:/var/run/fail2ban:ro
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+    logging: *logging

@@ -1,0 +1,11 @@
+# rtpscope-call-watchdog.timer --> run the /health watchdog every minute, starting 2 min after boot
+[Unit]
+Description=probe rtpscope-call /health every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

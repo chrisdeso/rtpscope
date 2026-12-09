@@ -61,6 +61,11 @@ install -d -m 750 -o root -g "$APP_USER" /etc/rtpscope
 TURN_SECRET=""
 if [[ -f $ENV_FILE ]]; then TURN_SECRET="$(grep '^TURN_SECRET=' "$ENV_FILE" | cut -d= -f2-)"; fi
 TURN_SECRET="${TURN_SECRET:-$(openssl rand -hex 32)}"
+# monitoring vars added by hand or by deploy/monitoring/install.sh --> carried over on every re-run
+EXTRA_ENV=""
+if [[ -f $ENV_FILE ]]; then
+  EXTRA_ENV="$(grep -E '^(ADMIN_TOKEN|BAN_FILE|GEOIP_DB|NTFY_URL|NTFY_TOKEN|JOINS_PER_MIN|WS_PER_IP)=' "$ENV_FILE" || true)"
+fi
 (
   umask 027
   if [[ $WITH_TURN == 1 ]]; then
@@ -78,6 +83,7 @@ STUN_URL=stun:stun.l.google.com:19302
 CALL_ARGS=$CALL_ARGS
 EOF
   fi
+  if [[ -n $EXTRA_ENV ]]; then printf '%s\n' "$EXTRA_ENV" >>"$ENV_FILE"; fi
 )
 chgrp "$APP_USER" "$ENV_FILE"
 
@@ -93,6 +99,9 @@ if [[ $WITH_TURN == 1 ]]; then
 fi
 
 echo "--> caddy"
+# json access log goes here (fail2ban reads it); the apt package usually makes it, this is a guarantee
+install -d -m 755 -o caddy -g caddy /var/log/caddy
+if [[ -f /var/log/caddy/access.log ]]; then chown caddy:caddy /var/log/caddy/access.log; fi
 sed "s|__DOMAIN__|$DOMAIN|g" "$HERE/Caddyfile" >/etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 
