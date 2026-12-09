@@ -20,8 +20,8 @@ jobs:
         # requirements --> requirements.txt, resolved by pip-audit in its own temp venv
         target: [deployed, requirements]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       # a fresh pip, so the runner's own pip version isn't what gets flagged
       - run: python -m pip install --upgrade pip pip-audit==2.10.1
@@ -42,7 +42,7 @@ jobs:
       matrix:
         language: [python, javascript-typescript]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
