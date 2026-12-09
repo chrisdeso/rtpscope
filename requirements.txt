@@ -27,7 +27,7 @@ pyyaml>=6.0.4               # experiment/run configs
 # dev
 pytest>=8
 ruff>=0.6
-hypothesis>=6
+hypothesis>=6.170.29
 
 # WebRTC
 aiortc>=1.9             # app: peer connection, ICE/DTLS/SRTP (pulls in aioice, pylibsrtp, cryptography)
