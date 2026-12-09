@@ -10,6 +10,7 @@ dependencies = ["aiohttp>=3.9"]
 analysis = ["pandas>=2.1", "matplotlib>=3.8"]
 # python receiver (own jitter buffer + a/v sync, python -m rtpscope.receiver). from caleb's branch
 receiver = ["aiortc>=1.16,<1.18", "av>=12", "numpy>=1.26", "cryptography<51"]
+receiver = ["aiortc>=1.16,<1.17", "av>=12", "numpy>=1.26", "cryptography<52"]
 # receiver window + speakers. not in dev --> ci and headless runs don't need a display or portaudio
 play = ["opencv-python>=4.9", "sounddevice>=0.4.6"]
 # country label in /metrics from a local GEOIP_DB mmdb. the call server runs fine without it
@@ -17,6 +18,7 @@ geo = ["maxminddb>=2.5"]
 dev = [
     "pytest>=8", "ruff>=0.6", "basedpyright>=1.20", "pre-commit>=4", "pandas>=2.1",
     "matplotlib>=3.8", "aiortc>=1.16,<1.18", "av>=12", "numpy>=1.26", "cryptography<51",
+    "matplotlib>=3.8", "aiortc>=1.16,<1.17", "av>=12", "numpy>=1.26", "cryptography<52",
 ]
 
 [build-system]

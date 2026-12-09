@@ -9,12 +9,14 @@ opencv-python>=4.9      # app: video window; pixel: barcode/flash detection; HUD
                         # do NOT also install opencv-python-headless / opencv-contrib-python
 
 # wire path
-scapy>=2.5              # live RTP/RTCP capture (Windows needs Npcap + admin)
+scapy>=2.8.0              # live RTP/RTCP capture (Windows needs Npcap + admin)
 dpkt>=1.9.8             # fast offline pcap parsing
 
 # pixel path
-mss>=9                  # screen capture of the rendered call
+mss>=10.2.0                  # screen capture of the rendered call
 scikit-image>=0.22      # SSIM/PSNR frame quality
+mss>=9                  # screen capture of the rendered call
+scikit-image>=0.26.0      # SSIM/PSNR frame quality
 
 # correlation, HUD, reports
 pandas>=2.1             # join wire + pixel + receiver timelines; CSV report
@@ -22,12 +24,12 @@ matplotlib>=3.8         # plots for progress report and final docs
 rich>=13                # live terminal output (bitrate/loss/jitter)
 
 # test harness
-pyyaml>=6               # experiment/run configs
+pyyaml>=6.0.4               # experiment/run configs
 
 # dev
 pytest>=8
 ruff>=0.6
-hypothesis>=6
+hypothesis>=6.170.29
 
 # WebRTC
 aiortc>=1.9             # app: peer connection, ICE/DTLS/SRTP (pulls in aioice, pylibsrtp, cryptography)
