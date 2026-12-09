@@ -9,7 +9,7 @@ opencv-python>=4.9      # app: video window; pixel: barcode/flash detection; HUD
                         # do NOT also install opencv-python-headless / opencv-contrib-python
 
 # wire path
-scapy>=2.5              # live RTP/RTCP capture (Windows needs Npcap + admin)
+scapy>=2.8.0              # live RTP/RTCP capture (Windows needs Npcap + admin)
 dpkt>=1.9.8             # fast offline pcap parsing
 
 # pixel path
