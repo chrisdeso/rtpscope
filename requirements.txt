@@ -21,7 +21,7 @@ scikit-image>=0.26.0      # SSIM/PSNR frame quality
 # correlation, HUD, reports
 pandas>=2.1             # join wire + pixel + receiver timelines; CSV report
 matplotlib>=3.8         # plots for progress report and final docs
-rich>=13                # live terminal output (bitrate/loss/jitter)
+rich>=15.0.0                # live terminal output (bitrate/loss/jitter)
 
 # test harness
 pyyaml>=6.0.4               # experiment/run configs
