@@ -14,7 +14,7 @@ dpkt>=1.9.8             # fast offline pcap parsing
 
 # pixel path
 mss>=9                  # screen capture of the rendered call
-scikit-image>=0.22      # SSIM/PSNR frame quality
+scikit-image>=0.26.0      # SSIM/PSNR frame quality
 
 # correlation, HUD, reports
 pandas>=2.1             # join wire + pixel + receiver timelines; CSV report
